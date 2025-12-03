@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/X-Vlad/hdwallet"
+	"github.com/X-Vlad/go-hdwallet"
 	"github.com/xssnick/tonutils-go/ton/wallet"
 )
 

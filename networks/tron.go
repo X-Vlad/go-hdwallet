@@ -5,11 +5,11 @@ import (
 	"encoding/hex"
 	"fmt"
 
+	"github.com/X-Vlad/go-bip32"
+	"github.com/X-Vlad/go-hdwallet"
+	"github.com/X-Vlad/go-hdwallet/encoding"
 	"github.com/btcsuite/btcd/btcec/v2"
 	"github.com/ethereum/go-ethereum/crypto"
-	"github.com/tyler-smith/go-bip32"
-	"github.com/X-Vlad/hdwallet"
-	"github.com/X-Vlad/hdwallet/encoding"
 )
 
 // TronGenerator generates Tron wallets

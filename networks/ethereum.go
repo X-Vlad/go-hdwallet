@@ -8,7 +8,7 @@ import (
 	"github.com/btcsuite/btcd/btcutil/hdkeychain"
 	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/ethereum/go-ethereum/crypto"
-	"github.com/X-Vlad/hdwallet"
+	"github.com/X-Vlad/go-hdwallet"
 )
 
 // EVMNetwork represents an EVM-compatible network

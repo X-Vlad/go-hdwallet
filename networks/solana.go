@@ -8,8 +8,8 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/X-Vlad/hdwallet"
-	"github.com/X-Vlad/hdwallet/encoding"
+	"github.com/X-Vlad/go-hdwallet"
+	"github.com/X-Vlad/go-hdwallet/encoding"
 )
 
 // ============================================================================

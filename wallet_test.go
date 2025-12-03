@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/X-Vlad/hdwallet"
-	"github.com/X-Vlad/hdwallet/encoding"
-	"github.com/X-Vlad/hdwallet/networks"
+	"github.com/X-Vlad/go-hdwallet"
+	"github.com/X-Vlad/go-hdwallet/encoding"
+	"github.com/X-Vlad/go-hdwallet/networks"
 )
 
 // Test mnemonic from BIP39 test vectors

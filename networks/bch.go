@@ -7,8 +7,8 @@ import (
 	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/btcutil/hdkeychain"
 	"github.com/btcsuite/btcd/chaincfg"
-	"github.com/X-Vlad/hdwallet"
-	"github.com/X-Vlad/hdwallet/encoding"
+	"github.com/X-Vlad/go-hdwallet"
+	"github.com/X-Vlad/go-hdwallet/encoding"
 )
 
 // BitcoinCashParams holds BCH-specific parameters

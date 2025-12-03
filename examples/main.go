@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/X-Vlad/hdwallet"
-	"github.com/X-Vlad/hdwallet/networks"
+	"github.com/X-Vlad/go-hdwallet"
+	"github.com/X-Vlad/go-hdwallet/networks"
 )
 
 func main() {

@@ -5,7 +5,7 @@ package hdwallet
 import (
 	"fmt"
 
-	"github.com/tyler-smith/go-bip39"
+	"github.com/X-Vlad/go-bip39"
 )
 
 // AddressType defines the type of address to generate
