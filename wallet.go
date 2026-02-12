@@ -18,6 +18,8 @@ const (
 	SegWit
 	// SegWitCompat - BIP49 P2SH-P2WPKH wrapped segwit addresses (3... for BTC)
 	SegWitCompat
+	// Taproot - BIP86 P2TR taproot addresses (bc1p... for BTC)
+	Taproot
 )
 
 // WalletInfo contains all information about a generated wallet

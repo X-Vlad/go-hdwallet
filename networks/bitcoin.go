@@ -5,9 +5,11 @@ import (
 	"encoding/hex"
 	"fmt"
 
+	"github.com/btcsuite/btcd/btcec/v2/schnorr"
 	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/btcutil/hdkeychain"
 	"github.com/btcsuite/btcd/chaincfg"
+	"github.com/btcsuite/btcd/txscript"
 	"github.com/X-Vlad/go-hdwallet"
 )
 
@@ -115,6 +117,11 @@ func (g *BitcoinGenerator) Generate(seed []byte, index uint32) (*hdwallet.Wallet
 			return nil, fmt.Errorf("SegWit not supported for %s", g.params.Name)
 		}
 		return g.generateSegWitCompat(seed, index)
+	case hdwallet.Taproot:
+		if !g.params.SegwitSupported {
+			return nil, fmt.Errorf("Taproot not supported for %s", g.params.Name)
+		}
+		return g.generateTaproot(seed, index)
 	default:
 		return g.generateLegacy(seed, index)
 	}
@@ -262,6 +269,51 @@ func (g *BitcoinGenerator) generateSegWitCompat(seed []byte, index uint32) (*hdw
 	}, nil
 }
 
+// generateTaproot generates a BIP86 P2TR taproot address
+func (g *BitcoinGenerator) generateTaproot(seed []byte, index uint32) (*hdwallet.WalletInfo, error) {
+	// BIP86 path: m/86'/coin'/0'/0/index
+	path := fmt.Sprintf("m/86'/%d'/0'/0/%d", g.params.HDCoinType, index)
+
+	key, err := g.deriveKey(seed, 86, index)
+	if err != nil {
+		return nil, err
+	}
+
+	privKey, err := key.ECPrivKey()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get private key: %w", err)
+	}
+
+	pubKey, err := key.ECPubKey()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get public key: %w", err)
+	}
+
+	// Generate Taproot address (P2TR) using tweaked public key
+	taprootKey := txscript.ComputeTaprootKeyNoScript(pubKey)
+	address, err := btcutil.NewAddressTaproot(schnorr.SerializePubKey(taprootKey), g.params.Params)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create taproot address: %w", err)
+	}
+
+	// WIF
+	wif, err := btcutil.NewWIF(privKey, g.params.Params, true)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create WIF: %w", err)
+	}
+
+	return &hdwallet.WalletInfo{
+		Coin:       g.params.Name,
+		Network:    g.params.Network,
+		Address:    address.EncodeAddress(),
+		PrivateKey: hex.EncodeToString(privKey.Serialize()),
+		PublicKey:  hex.EncodeToString(pubKey.SerializeCompressed()),
+		WIF:        wif.String(),
+		Path:       path,
+		Version:    "taproot",
+	}, nil
+}
+
 // deriveKey derives a key at the given path
 func (g *BitcoinGenerator) deriveKey(seed []byte, purpose, index uint32) (*hdkeychain.ExtendedKey, error) {
 	masterKey, err := hdkeychain.NewMaster(seed, g.params.Params)
@@ -322,6 +374,21 @@ func Litecoin() *BitcoinGenerator {
 // LitecoinLegacy returns a Litecoin Legacy generator
 func LitecoinLegacy() *BitcoinGenerator {
 	return NewBitcoinGenerator(LitecoinMainnet, hdwallet.Legacy)
+}
+
+// BitcoinSegWitCompat returns a Bitcoin SegWit-compatible (P2SH-P2WPKH) generator
+func BitcoinSegWitCompat() *BitcoinGenerator {
+	return NewBitcoinGenerator(BitcoinMainnet, hdwallet.SegWitCompat)
+}
+
+// BitcoinTaproot returns a Bitcoin Taproot (P2TR) generator
+func BitcoinTaproot() *BitcoinGenerator {
+	return NewBitcoinGenerator(BitcoinMainnet, hdwallet.Taproot)
+}
+
+// LitecoinSegWitCompat returns a Litecoin SegWit-compatible (P2SH-P2WPKH) generator
+func LitecoinSegWitCompat() *BitcoinGenerator {
+	return NewBitcoinGenerator(LitecoinMainnet, hdwallet.SegWitCompat)
 }
 
 // Dogecoin returns a Dogecoin generator (legacy only)
