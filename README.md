@@ -15,29 +15,39 @@
 
 ## Overview
 
-HDWallet is a Go library for generating hierarchical deterministic (HD) wallets across multiple cryptocurrency networks. It implements BIP32, BIP39, BIP44, BIP49, BIP84, and SLIP-0010 standards to provide consistent wallet generation from a single mnemonic phrase.
+HDWallet is a Go library for generating hierarchical deterministic (HD) wallets across multiple cryptocurrency networks. It implements BIP32, BIP39, BIP44, BIP49, BIP84, BIP86, and SLIP-0010 standards to provide consistent wallet generation from a single mnemonic phrase.
 
 ## Features
 
-- 🔐 **BIP39 Mnemonic** — 12/15/18/21/24 word phrases
-- 🔑 **Multiple Address Types** — Legacy, SegWit, Native SegWit
-- ⛓️ **Multi-Chain Support** — Bitcoin, Ethereum, Solana, TON, and more
-- 🧪 **Test Vectors** — Verified against known test vectors
-- 📦 **Zero CGO** — Pure Go implementation
-- 🏗️ **Modular Design** — Easy to extend with new networks
+- **BIP39 Mnemonic** — 12/15/18/21/24 word phrases
+- **Multiple Address Types** — Legacy, SegWit, Native SegWit, Taproot
+- **17 Blockchains** — Bitcoin, Ethereum, Solana, TON, Polkadot, Ripple, Monero, and more
+- **Test Vectors** — Verified against known test vectors
+- **Zero CGO** — Pure Go implementation
+- **Modular Design** — Easy to extend with new networks
+- **Custom Derivation Paths** — Full support for arbitrary BIP32 paths
 
 ## Supported Networks
 
 | Network | Coin Type | Address Types | Standards |
 |---------|-----------|---------------|-----------|
-| Bitcoin | 0 | Legacy (1...), SegWit (3...), Native SegWit (bc1...) | BIP44/49/84 |
-| Litecoin | 2 | Legacy (L...), Native SegWit (ltc1...) | BIP44/84 |
+| Bitcoin | 0 | Legacy (1...), SegWit (3...), Native SegWit (bc1q...), Taproot (bc1p...) | BIP44/49/84/86 |
+| Litecoin | 2 | Legacy (L...), SegWit (ltc1...), SegWit-compat (M...) | BIP44/49/84 |
 | Dogecoin | 3 | Legacy (D...) | BIP44 |
+| Dash | 5 | Legacy (X...) | BIP44 |
+| Zcash | 133 | Transparent (t1...) | BIP44 |
+| Ripple (XRP) | 144 | r... (Ripple Base58) | BIP44 |
 | Bitcoin Cash | 145 | CashAddr (bitcoincash:q...) | BIP44 |
+| Stellar (XLM) | 148 | G... (StrKey) | SLIP-0010 |
+| Monero (XMR) | 128 | 4... (Block Base58) | SLIP-0010 |
 | Ethereum | 60 | 0x... (works on all EVM chains) | BIP44 |
 | Tron | 195 | T... | BIP44 |
+| Polkadot (DOT) | 354 | 1... (SS58) | SLIP-0010 |
 | Solana | 501 | Base58 | SLIP-0010 |
-| TON | 607 | EQ.../UQ... (v3r2, v4r2, v5r1) | Native |
+| TON | 607 | EQ.../UQ... (v3r2, v4r2, v5r1) | Native / SLIP-0010 |
+| SUI | 784 | 0x... (blake2b-256) | SLIP-0010 |
+
+**EVM-compatible chains:** Polygon, BSC, Arbitrum, Optimism, Avalanche, Fantom, Base (same address as Ethereum)
 
 ## Installation
 
@@ -78,6 +88,14 @@ func main() {
     // Generate Solana address
     sol, _ := wallet.Generate(networks.Solana(), 0)
     fmt.Printf("SOL: %s\n", sol.Address)
+
+    // Generate Polkadot address
+    dot, _ := wallet.Generate(networks.Polkadot(), 0)
+    fmt.Printf("DOT: %s\n", dot.Address)
+
+    // Generate Ripple address
+    xrp, _ := wallet.Generate(networks.Ripple(), 0)
+    fmt.Printf("XRP: %s\n", xrp.Address)
 }
 ```
 
@@ -104,15 +122,17 @@ seed := wallet.Seed()
 ### Bitcoin Addresses
 
 ```go
-// Native SegWit (bc1q...) - recommended
+// Native SegWit (bc1q...) - BIP84, recommended
 btcSegwit, _ := wallet.Generate(networks.Bitcoin(), 0)
 
-// Legacy (1...) 
+// Legacy (1...) - BIP44
 btcLegacy, _ := wallet.Generate(networks.BitcoinLegacy(), 0)
 
-// Wrapped SegWit (3...)
-gen := networks.NewBitcoinGenerator(networks.BitcoinMainnet, hdwallet.SegWitCompat)
-btcWrapped, _ := wallet.Generate(gen, 0)
+// Wrapped SegWit (3...) - BIP49
+btcWrapped, _ := wallet.Generate(networks.BitcoinSegWitCompat(), 0)
+
+// Taproot (bc1p...) - BIP86
+btcTaproot, _ := wallet.Generate(networks.BitcoinTaproot(), 0)
 
 // Testnet
 gen := networks.NewBitcoinGenerator(networks.BitcoinTestnet, hdwallet.SegWit)
@@ -127,6 +147,9 @@ ltc, _ := wallet.Generate(networks.Litecoin(), 0)
 
 // Litecoin Legacy (L...)
 ltcLegacy, _ := wallet.Generate(networks.LitecoinLegacy(), 0)
+
+// Litecoin SegWit-compat (M...)
+ltcCompat, _ := wallet.Generate(networks.LitecoinSegWitCompat(), 0)
 
 // Dogecoin (D...)
 doge, _ := wallet.Generate(networks.Dogecoin(), 0)
@@ -159,7 +182,7 @@ bsc, _ := wallet.Generate(networks.EVM(networks.BSC), 0)
 
 ### Solana
 
-⚠️ **Important:** Trust Wallet and Phantom use **different derivation paths**!
+**Important:** Trust Wallet and Phantom use **different derivation paths**!
 
 | Wallet | Path | Function |
 |--------|------|----------|
@@ -213,7 +236,62 @@ tonV5 := networks.TONV5()
 tonV5Wallet, mnemonic, _ := tonV5.GenerateNew()
 ```
 
-⚠️ **Important:** Native TON mnemonic is NOT the same as BIP39! You need to store them separately if using Tonkeeper.
+**Important:** Native TON mnemonic is NOT the same as BIP39! You need to store them separately if using Tonkeeper.
+
+### Ripple (XRP)
+
+```go
+xrp, _ := wallet.Generate(networks.Ripple(), 0)
+fmt.Printf("Address: %s\n", xrp.Address) // r...
+```
+
+### Dash
+
+```go
+dash, _ := wallet.Generate(networks.Dash(), 0)
+fmt.Printf("Address: %s\n", dash.Address) // X...
+```
+
+### Zcash
+
+```go
+zec, _ := wallet.Generate(networks.Zcash(), 0)
+fmt.Printf("Address: %s\n", zec.Address) // t1...
+```
+
+### Stellar Lumens (XLM)
+
+```go
+xlm, _ := wallet.Generate(networks.Stellar(), 0)
+fmt.Printf("Address: %s\n", xlm.Address)     // G...
+fmt.Printf("Secret: %s\n", xlm.PrivateKey)   // S...
+```
+
+### Polkadot (DOT)
+
+```go
+dot, _ := wallet.Generate(networks.Polkadot(), 0)
+fmt.Printf("Address: %s\n", dot.Address) // 1...
+
+// Kusama
+ksm, _ := wallet.Generate(networks.Kusama(), 0)
+fmt.Printf("Address: %s\n", ksm.Address)
+```
+
+### SUI
+
+```go
+sui, _ := wallet.Generate(networks.SUI(), 0)
+fmt.Printf("Address: %s\n", sui.Address) // 0x...
+```
+
+### Monero (XMR)
+
+```go
+xmr, _ := wallet.Generate(networks.Monero(), 0)
+fmt.Printf("Address: %s\n", xmr.Address)   // 4...
+fmt.Printf("View Key: %s\n", xmr.Version)  // view_key:...
+```
 
 ### Tron
 
@@ -252,12 +330,9 @@ type WalletInfo struct {
 You can use custom derivation paths for any supported network:
 
 ```go
-// Bitcoin with custom path
-btcGen, err := networks.BitcoinCustomPath("m/44'/0'/0'/0/5")
-if err != nil {
-    log.Fatal(err)
-}
-btcWallet, _ := wallet.Generate(btcGen, 0) // index is ignored when using custom path
+// Bitcoin with custom path (all address types auto-detected)
+btcGen, _ := networks.BitcoinCustomPath("m/86'/0'/0'/0/0")  // Taproot
+btcWallet, _ := wallet.Generate(btcGen, 0)
 
 // Ethereum - access different accounts
 ethGen, _ := networks.EthereumCustomPath("m/44'/60'/1'/0/0") // second account
@@ -278,17 +353,37 @@ dogeWallet, _ := wallet.Generate(dogeGen, 0)
 // Tron
 tronGen, _ := networks.TronCustomPath("m/44'/195'/0'/0/0")
 tronWallet, _ := wallet.Generate(tronGen, 0)
+
+// Bitcoin Cash
+bchGen, _ := networks.BitcoinCashCustomPath("m/44'/145'/0'/0/0")
+bchWallet, _ := wallet.Generate(bchGen, 0)
+
+// Ripple
+xrpGen, _ := networks.RippleCustomPath("m/44'/144'/0'/0/0")
+xrpWallet, _ := wallet.Generate(xrpGen, 0)
+
+// Dash
+dashGen, _ := networks.DashCustomPath("m/44'/5'/0'/0/0")
+dashWallet, _ := wallet.Generate(dashGen, 0)
+
+// Zcash
+zecGen, _ := networks.ZcashCustomPath("m/44'/133'/0'/0/0")
+zecWallet, _ := wallet.Generate(zecGen, 0)
+
+// Stellar (all hardened)
+xlmGen, _ := networks.StellarCustomPath("m/44'/148'/0'")
+xlmWallet, _ := wallet.Generate(xlmGen, 0)
+
+// Polkadot (all hardened)
+dotGen, _ := networks.PolkadotCustomPath("m/44'/354'/0'/0'/0'")
+dotWallet, _ := wallet.Generate(dotGen, 0)
+
+// SUI (all hardened)
+suiGen, _ := networks.SUICustomPath("m/44'/784'/0'/0'/0'")
+suiWallet, _ := wallet.Generate(suiGen, 0)
 ```
 
-Available functions:
-- `BitcoinCustomPath(path string)` - Bitcoin with any BIP32/44/49/84 path
-- `LitecoinCustomPath(path string)` - Litecoin
-- `DogecoinCustomPath(path string)` - Dogecoin  
-- `EthereumCustomPath(path string)` - Ethereum and EVM networks
-- `SolanaCustomPath(path string)` - Solana (all components must be hardened)
-- `TronCustomPath(path string)` - Tron
-
-⚠️ **Important:** For Solana, all path components must be hardened (end with `'`) due to Ed25519 requirements.
+**Note:** For Ed25519 chains (Solana, Stellar, Polkadot, SUI), all path components must be hardened (end with `'`).
 
 ## Derivation Paths
 
@@ -297,16 +392,25 @@ Available functions:
 | Bitcoin | Legacy | m/44'/0'/0'/0/index |
 | Bitcoin | SegWit (wrapped) | m/49'/0'/0'/0/index |
 | Bitcoin | SegWit (native) | m/84'/0'/0'/0/index |
+| Bitcoin | Taproot | m/86'/0'/0'/0/index |
 | Litecoin | Legacy | m/44'/2'/0'/0/index |
+| Litecoin | SegWit (wrapped) | m/49'/2'/0'/0/index |
 | Litecoin | SegWit | m/84'/2'/0'/0/index |
 | Dogecoin | Legacy | m/44'/3'/0'/0/index |
+| Dash | Legacy | m/44'/5'/0'/0/index |
+| Monero | Standard | m/44'/128'/index' |
+| Zcash | Transparent | m/44'/133'/0'/0/index |
+| Ripple | Standard | m/44'/144'/0'/0/index |
 | Bitcoin Cash | CashAddr | m/44'/145'/0'/0/index |
+| Stellar | Standard | m/44'/148'/index' |
 | Ethereum | Standard | m/44'/60'/0'/0/index |
 | Tron | Standard | m/44'/195'/0'/0/index |
+| Polkadot | Standard | m/44'/354'/index'/0'/0' |
 | Solana | Phantom/Solflare | m/44'/501'/index'/0' |
 | Solana | Trust Wallet | m/44'/501'/index' |
 | TON | Trust Wallet (BIP39) | m/44'/607'/index' |
 | TON | Native (Tonkeeper) | ton-native |
+| SUI | Standard | m/44'/784'/index'/0'/0' |
 
 ## Testing
 
@@ -322,7 +426,7 @@ go test -v ./...
 
 ## Security
 
-⚠️ **Important security notes:**
+**Important security notes:**
 
 1. **Never share your mnemonic** — anyone who sees it can steal your funds
 2. **Use secure generation** — `NewRandom()` uses `crypto/rand`
@@ -337,7 +441,7 @@ go test -v ./...
 - `github.com/X-Vlad/go-bip32` — BIP32 implementation
 - `github.com/X-Vlad/go-bip39` — BIP39 mnemonic
 - `github.com/xssnick/tonutils-go` — TON wallet support
-- `golang.org/x/crypto` — Cryptographic primitives
+- `golang.org/x/crypto` — Cryptographic primitives (blake2b, etc.)
 
 ## License
 

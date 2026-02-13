@@ -583,3 +583,579 @@ func TestTronCustomPath(t *testing.T) {
 		t.Errorf("Expected Tron address starting with T, got %s", w.Address)
 	}
 }
+
+// ============================================================================
+// Bitcoin Taproot Tests
+// ============================================================================
+
+func TestBitcoinTaproot(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	info, err := wallet.Generate(networks.BitcoinTaproot(), 0)
+	if err != nil {
+		t.Fatalf("Failed to generate Bitcoin Taproot wallet: %v", err)
+	}
+
+	// Taproot addresses start with bc1p
+	if !strings.HasPrefix(info.Address, "bc1p") {
+		t.Errorf("Bitcoin Taproot address should start with bc1p, got: %s", info.Address)
+	}
+
+	if info.Path != "m/86'/0'/0'/0/0" {
+		t.Errorf("Path mismatch: got %s, want m/86'/0'/0'/0/0", info.Path)
+	}
+
+	if info.Version != "taproot" {
+		t.Errorf("Version should be 'taproot', got: %s", info.Version)
+	}
+}
+
+func TestBitcoinSegWitCompat(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	info, err := wallet.Generate(networks.BitcoinSegWitCompat(), 0)
+	if err != nil {
+		t.Fatalf("Failed to generate Bitcoin SegWit-compat wallet: %v", err)
+	}
+
+	// SegWit-compat addresses start with 3
+	if !strings.HasPrefix(info.Address, "3") {
+		t.Errorf("Bitcoin SegWit-compat address should start with 3, got: %s", info.Address)
+	}
+
+	if info.Path != "m/49'/0'/0'/0/0" {
+		t.Errorf("Path mismatch: got %s, want m/49'/0'/0'/0/0", info.Path)
+	}
+}
+
+func TestLitecoinSegWitCompat(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	info, err := wallet.Generate(networks.LitecoinSegWitCompat(), 0)
+	if err != nil {
+		t.Fatalf("Failed to generate Litecoin SegWit-compat wallet: %v", err)
+	}
+
+	// Litecoin SegWit-compat addresses start with M
+	if !strings.HasPrefix(info.Address, "M") {
+		t.Errorf("Litecoin SegWit-compat address should start with M, got: %s", info.Address)
+	}
+
+	if info.Path != "m/49'/2'/0'/0/0" {
+		t.Errorf("Path mismatch: got %s, want m/49'/2'/0'/0/0", info.Path)
+	}
+}
+
+// ============================================================================
+// New Chain Tests
+// ============================================================================
+
+func TestRipple(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	info, err := wallet.Generate(networks.Ripple(), 0)
+	if err != nil {
+		t.Fatalf("Failed to generate Ripple wallet: %v", err)
+	}
+
+	// XRP addresses start with 'r'
+	if len(info.Address) == 0 || info.Address[0] != 'r' {
+		t.Errorf("Ripple address should start with 'r', got: %s", info.Address)
+	}
+
+	// XRP addresses are typically 25-35 characters
+	if len(info.Address) < 25 || len(info.Address) > 35 {
+		t.Errorf("Invalid Ripple address length: %d (%s)", len(info.Address), info.Address)
+	}
+
+	if info.Path != "m/44'/144'/0'/0/0" {
+		t.Errorf("Path mismatch: got %s, want m/44'/144'/0'/0/0", info.Path)
+	}
+
+	if info.Network != "xrp" {
+		t.Errorf("Network should be 'xrp', got: %s", info.Network)
+	}
+}
+
+func TestDash(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	info, err := wallet.Generate(networks.Dash(), 0)
+	if err != nil {
+		t.Fatalf("Failed to generate Dash wallet: %v", err)
+	}
+
+	// Dash addresses start with 'X'
+	if len(info.Address) == 0 || info.Address[0] != 'X' {
+		t.Errorf("Dash address should start with 'X', got: %s", info.Address)
+	}
+
+	if info.Path != "m/44'/5'/0'/0/0" {
+		t.Errorf("Path mismatch: got %s, want m/44'/5'/0'/0/0", info.Path)
+	}
+
+	if info.Network != "dash" {
+		t.Errorf("Network should be 'dash', got: %s", info.Network)
+	}
+}
+
+func TestZcash(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	info, err := wallet.Generate(networks.Zcash(), 0)
+	if err != nil {
+		t.Fatalf("Failed to generate Zcash wallet: %v", err)
+	}
+
+	// Zcash transparent addresses start with 't1'
+	if !strings.HasPrefix(info.Address, "t1") {
+		t.Errorf("Zcash transparent address should start with 't1', got: %s", info.Address)
+	}
+
+	if info.Path != "m/44'/133'/0'/0/0" {
+		t.Errorf("Path mismatch: got %s, want m/44'/133'/0'/0/0", info.Path)
+	}
+
+	if info.Network != "zec" {
+		t.Errorf("Network should be 'zec', got: %s", info.Network)
+	}
+
+	if info.Version != "transparent" {
+		t.Errorf("Version should be 'transparent', got: %s", info.Version)
+	}
+}
+
+func TestStellar(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	info, err := wallet.Generate(networks.Stellar(), 0)
+	if err != nil {
+		t.Fatalf("Failed to generate Stellar wallet: %v", err)
+	}
+
+	// Stellar addresses start with 'G'
+	if len(info.Address) == 0 || info.Address[0] != 'G' {
+		t.Errorf("Stellar address should start with 'G', got: %s", info.Address)
+	}
+
+	// Stellar addresses are 56 characters
+	if len(info.Address) != 56 {
+		t.Errorf("Stellar address should be 56 chars, got %d: %s", len(info.Address), info.Address)
+	}
+
+	// Secret key starts with 'S'
+	if len(info.PrivateKey) == 0 || info.PrivateKey[0] != 'S' {
+		t.Errorf("Stellar secret should start with 'S', got: %s", info.PrivateKey)
+	}
+
+	if info.Path != "m/44'/148'/0'" {
+		t.Errorf("Path mismatch: got %s, want m/44'/148'/0'", info.Path)
+	}
+
+	if info.Network != "xlm" {
+		t.Errorf("Network should be 'xlm', got: %s", info.Network)
+	}
+}
+
+func TestPolkadot(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	info, err := wallet.Generate(networks.Polkadot(), 0)
+	if err != nil {
+		t.Fatalf("Failed to generate Polkadot wallet: %v", err)
+	}
+
+	// Polkadot addresses start with '1' (SS58 prefix 0)
+	if len(info.Address) == 0 || info.Address[0] != '1' {
+		t.Errorf("Polkadot address should start with '1', got: %s", info.Address)
+	}
+
+	// Polkadot addresses are typically 47-48 characters
+	if len(info.Address) < 46 || len(info.Address) > 50 {
+		t.Errorf("Invalid Polkadot address length: %d (%s)", len(info.Address), info.Address)
+	}
+
+	if info.Path != "m/44'/354'/0'/0'/0'" {
+		t.Errorf("Path mismatch: got %s, want m/44'/354'/0'/0'/0'", info.Path)
+	}
+
+	if info.Network != "dot" {
+		t.Errorf("Network should be 'dot', got: %s", info.Network)
+	}
+
+	// Public key should be 32 bytes (64 hex chars)
+	if len(info.PublicKey) != 64 {
+		t.Errorf("Polkadot public key should be 64 hex chars, got %d", len(info.PublicKey))
+	}
+}
+
+func TestSUI(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	info, err := wallet.Generate(networks.SUI(), 0)
+	if err != nil {
+		t.Fatalf("Failed to generate SUI wallet: %v", err)
+	}
+
+	// SUI addresses start with '0x'
+	if !strings.HasPrefix(info.Address, "0x") {
+		t.Errorf("SUI address should start with '0x', got: %s", info.Address)
+	}
+
+	// SUI addresses are 66 chars (0x + 64 hex chars = 32 bytes)
+	if len(info.Address) != 66 {
+		t.Errorf("SUI address should be 66 chars, got %d: %s", len(info.Address), info.Address)
+	}
+
+	if info.Path != "m/44'/784'/0'/0'/0'" {
+		t.Errorf("Path mismatch: got %s, want m/44'/784'/0'/0'/0'", info.Path)
+	}
+
+	if info.Network != "sui" {
+		t.Errorf("Network should be 'sui', got: %s", info.Network)
+	}
+
+	// Public key should be 32 bytes (64 hex chars)
+	if len(info.PublicKey) != 64 {
+		t.Errorf("SUI public key should be 64 hex chars, got %d", len(info.PublicKey))
+	}
+}
+
+func TestMonero(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	info, err := wallet.Generate(networks.Monero(), 0)
+	if err != nil {
+		t.Fatalf("Failed to generate Monero wallet: %v", err)
+	}
+
+	// Monero addresses start with '4' (mainnet)
+	if len(info.Address) == 0 || info.Address[0] != '4' {
+		t.Errorf("Monero address should start with '4', got: %s", info.Address)
+	}
+
+	// Monero addresses are 95 characters
+	if len(info.Address) != 95 {
+		t.Errorf("Monero address should be 95 chars, got %d: %s", len(info.Address), info.Address)
+	}
+
+	if info.Path != "m/44'/128'/0'" {
+		t.Errorf("Path mismatch: got %s, want m/44'/128'/0'", info.Path)
+	}
+
+	if info.Network != "xmr" {
+		t.Errorf("Network should be 'xmr', got: %s", info.Network)
+	}
+
+	// Version should contain view key
+	if !strings.HasPrefix(info.Version, "view_key:") {
+		t.Errorf("Version should contain view_key, got: %s", info.Version)
+	}
+}
+
+// ============================================================================
+// Multiple Address Generation for New Chains
+// ============================================================================
+
+func TestGenerateMultipleNewChains(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	generators := []struct {
+		name string
+		gen  hdwallet.Generator
+	}{
+		{"Ripple", networks.Ripple()},
+		{"Dash", networks.Dash()},
+		{"Zcash", networks.Zcash()},
+		{"Stellar", networks.Stellar()},
+		{"Polkadot", networks.Polkadot()},
+		{"SUI", networks.SUI()},
+		{"Monero", networks.Monero()},
+		{"BitcoinTaproot", networks.BitcoinTaproot()},
+	}
+
+	for _, g := range generators {
+		t.Run(g.name, func(t *testing.T) {
+			wallets, err := wallet.GenerateMultiple(g.gen, 3)
+			if err != nil {
+				t.Fatalf("Failed to generate multiple %s wallets: %v", g.name, err)
+			}
+
+			if len(wallets) != 3 {
+				t.Errorf("Expected 3 wallets, got %d", len(wallets))
+			}
+
+			// Check all addresses are unique
+			addresses := make(map[string]bool)
+			for _, w := range wallets {
+				if addresses[w.Address] {
+					t.Errorf("Duplicate %s address found: %s", g.name, w.Address)
+				}
+				addresses[w.Address] = true
+			}
+		})
+	}
+}
+
+// ============================================================================
+// Custom Path Tests for New Chains
+// ============================================================================
+
+func TestRippleCustomPath(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	gen, err := networks.RippleCustomPath("m/44'/144'/0'/0/0")
+	if err != nil {
+		t.Fatalf("Failed to create custom generator: %v", err)
+	}
+
+	w, err := wallet.Generate(gen, 0)
+	if err != nil {
+		t.Fatalf("Failed to generate wallet: %v", err)
+	}
+
+	if w.Address[0] != 'r' {
+		t.Errorf("Expected Ripple address starting with r, got %s", w.Address)
+	}
+}
+
+func TestDashCustomPath(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	gen, err := networks.DashCustomPath("m/44'/5'/0'/0/0")
+	if err != nil {
+		t.Fatalf("Failed to create custom generator: %v", err)
+	}
+
+	w, err := wallet.Generate(gen, 0)
+	if err != nil {
+		t.Fatalf("Failed to generate wallet: %v", err)
+	}
+
+	if len(w.Address) == 0 {
+		t.Error("Dash custom path returned empty address")
+	}
+}
+
+func TestZcashCustomPath(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	gen, err := networks.ZcashCustomPath("m/44'/133'/0'/0/0")
+	if err != nil {
+		t.Fatalf("Failed to create custom generator: %v", err)
+	}
+
+	w, err := wallet.Generate(gen, 0)
+	if err != nil {
+		t.Fatalf("Failed to generate wallet: %v", err)
+	}
+
+	if !strings.HasPrefix(w.Address, "t1") {
+		t.Errorf("Expected Zcash address starting with t1, got %s", w.Address)
+	}
+}
+
+func TestStellarCustomPath(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	gen, err := networks.StellarCustomPath("m/44'/148'/0'")
+	if err != nil {
+		t.Fatalf("Failed to create custom generator: %v", err)
+	}
+
+	w, err := wallet.Generate(gen, 0)
+	if err != nil {
+		t.Fatalf("Failed to generate wallet: %v", err)
+	}
+
+	if w.Address[0] != 'G' {
+		t.Errorf("Expected Stellar address starting with G, got %s", w.Address)
+	}
+
+	// Non-hardened path should fail
+	_, err = networks.StellarCustomPath("m/44'/148'/0")
+	if err == nil {
+		t.Error("Expected error for non-hardened Stellar path")
+	}
+}
+
+func TestPolkadotCustomPath(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	gen, err := networks.PolkadotCustomPath("m/44'/354'/0'/0'/0'")
+	if err != nil {
+		t.Fatalf("Failed to create custom generator: %v", err)
+	}
+
+	w, err := wallet.Generate(gen, 0)
+	if err != nil {
+		t.Fatalf("Failed to generate wallet: %v", err)
+	}
+
+	if w.Address[0] != '1' {
+		t.Errorf("Expected Polkadot address starting with 1, got %s", w.Address)
+	}
+
+	// Non-hardened path should fail
+	_, err = networks.PolkadotCustomPath("m/44'/354'/0")
+	if err == nil {
+		t.Error("Expected error for non-hardened Polkadot path")
+	}
+}
+
+func TestSUICustomPath(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	gen, err := networks.SUICustomPath("m/44'/784'/0'/0'/0'")
+	if err != nil {
+		t.Fatalf("Failed to create custom generator: %v", err)
+	}
+
+	w, err := wallet.Generate(gen, 0)
+	if err != nil {
+		t.Fatalf("Failed to generate wallet: %v", err)
+	}
+
+	if !strings.HasPrefix(w.Address, "0x") {
+		t.Errorf("Expected SUI address starting with 0x, got %s", w.Address)
+	}
+
+	// Non-hardened path should fail
+	_, err = networks.SUICustomPath("m/44'/784'/0")
+	if err == nil {
+		t.Error("Expected error for non-hardened SUI path")
+	}
+}
+
+func TestBitcoinCashCustomPath(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	gen, err := networks.BitcoinCashCustomPath("m/44'/145'/0'/0/0")
+	if err != nil {
+		t.Fatalf("Failed to create custom generator: %v", err)
+	}
+
+	w, err := wallet.Generate(gen, 0)
+	if err != nil {
+		t.Fatalf("Failed to generate wallet: %v", err)
+	}
+
+	if !strings.HasPrefix(w.Address, "bitcoincash:") {
+		t.Errorf("Expected BCH CashAddr format, got %s", w.Address)
+	}
+}
+
+func TestBitcoinTaprootCustomPath(t *testing.T) {
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	gen, err := networks.BitcoinCustomPath("m/86'/0'/0'/0/0")
+	if err != nil {
+		t.Fatalf("Failed to create custom generator: %v", err)
+	}
+
+	w, err := wallet.Generate(gen, 0)
+	if err != nil {
+		t.Fatalf("Failed to generate wallet: %v", err)
+	}
+
+	if !strings.HasPrefix(w.Address, "bc1p") {
+		t.Errorf("Expected Taproot address starting with bc1p, got %s", w.Address)
+	}
+
+	if w.Version != "taproot" {
+		t.Errorf("Expected version 'taproot', got %s", w.Version)
+	}
+}
+
+// ============================================================================
+// SS58 Encoding Tests
+// ============================================================================
+
+func TestSS58Encode(t *testing.T) {
+	// Test with a known public key
+	wallet, err := hdwallet.NewFromMnemonic(testMnemonic)
+	if err != nil {
+		t.Fatalf("Failed to create wallet: %v", err)
+	}
+
+	info, err := wallet.Generate(networks.Polkadot(), 0)
+	if err != nil {
+		t.Fatalf("Failed to generate Polkadot wallet: %v", err)
+	}
+
+	// Verify address is not empty and starts with expected prefix
+	if len(info.Address) == 0 {
+		t.Error("SS58 encoded address is empty")
+	}
+
+	// Verify roundtrip
+	network, pubKey, err := encoding.SS58Decode(info.Address)
+	if err != nil {
+		t.Fatalf("SS58Decode error: %v", err)
+	}
+
+	if network != 0 {
+		t.Errorf("Expected network prefix 0, got %d", network)
+	}
+
+	if len(pubKey) != 32 {
+		t.Errorf("Expected 32-byte public key, got %d bytes", len(pubKey))
+	}
+}

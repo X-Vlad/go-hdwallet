@@ -5,12 +5,15 @@ import (
 	"encoding/hex"
 	"fmt"
 
+	"github.com/btcsuite/btcd/btcec/v2/schnorr"
 	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/btcutil/hdkeychain"
 	"github.com/btcsuite/btcd/chaincfg"
+	"github.com/btcsuite/btcd/txscript"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/X-Vlad/go-hdwallet"
 	"github.com/X-Vlad/go-hdwallet/encoding"
+	"golang.org/x/crypto/blake2b"
 )
 
 // ============================================================================
@@ -158,7 +161,7 @@ func deriveBitcoinCustom(seed []byte, components []hdwallet.PathComponent, param
 	// Determine address type based on path purpose
 	var address string
 	var version string
-	
+
 	if len(components) > 0 {
 		switch components[0].Index {
 		case 84: // Native SegWit
@@ -171,12 +174,27 @@ func deriveBitcoinCustom(seed []byte, components []hdwallet.PathComponent, param
 				}
 			}
 		case 49: // SegWit wrapped
-			version = "segwit-wrapped"
+			witnessProg := btcutil.Hash160(pubKey.SerializeCompressed())
+			witnessScript := make([]byte, 22)
+			witnessScript[0] = 0x00
+			witnessScript[1] = 0x14
+			copy(witnessScript[2:], witnessProg)
+			scriptHash := btcutil.Hash160(witnessScript)
+			addr, err := btcutil.NewAddressScriptHashFromHash(scriptHash, params)
+			if err == nil {
+				address = addr.EncodeAddress()
+				version = "segwit-wrapped"
+			}
 		case 86: // Taproot
-			version = "taproot"
+			taprootKey := txscript.ComputeTaprootKeyNoScript(pubKey)
+			addr, err := btcutil.NewAddressTaproot(schnorr.SerializePubKey(taprootKey), params)
+			if err == nil {
+				address = addr.EncodeAddress()
+				version = "taproot"
+			}
 		}
 	}
-	
+
 	// Fallback to legacy address
 	if address == "" {
 		pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
@@ -350,7 +368,7 @@ func deriveTronCustom(seed []byte, components []hdwallet.PathComponent) (*hdwall
 	if err != nil {
 		return nil, fmt.Errorf("failed to create master key: %w", err)
 	}
-	
+
 	key := masterKey
 	for _, comp := range components {
 		if comp.Hardened {
@@ -362,27 +380,419 @@ func deriveTronCustom(seed []byte, components []hdwallet.PathComponent) (*hdwall
 			return nil, fmt.Errorf("failed to derive key: %w", err)
 		}
 	}
-	
+
 	privKey, err := key.ECPrivKey()
 	if err != nil {
 		return nil, err
 	}
-	
+
 	privateKeyECDSA := privKey.ToECDSA()
 	publicKeyECDSA := &privateKeyECDSA.PublicKey
-	
+
 	// Tron address = 0x41 + keccak256(pubkey)[12:]
 	pubBytes := crypto.FromECDSAPub(publicKeyECDSA)
 	hash := crypto.Keccak256(pubBytes[1:])[12:]
-	
+
 	address := encoding.Base58CheckEncode(0x41, hash)
-	
+
 	return &hdwallet.WalletInfo{
 		Coin:       "Tron",
 		Network:    "tron",
 		Address:    address,
 		PrivateKey: hex.EncodeToString(crypto.FromECDSA(privateKeyECDSA)),
 		PublicKey:  hex.EncodeToString(pubBytes),
+		Path:       hdwallet.PathToString(components),
+	}, nil
+}
+
+// ============================================================================
+// Dash with Custom Path
+// ============================================================================
+
+// DashCustomPath creates a Dash generator with custom derivation path
+func DashCustomPath(path string) (*CustomPathGenerator, error) {
+	components, err := hdwallet.ParseDerivationPath(path)
+	if err != nil {
+		return nil, fmt.Errorf("invalid path: %w", err)
+	}
+
+	return &CustomPathGenerator{
+		network:    "dash",
+		coin:       "Dash",
+		coinType:   5,
+		path:       path,
+		components: components,
+		genFunc: func(seed []byte, comps []hdwallet.PathComponent) (*hdwallet.WalletInfo, error) {
+			return deriveBitcoinCustom(seed, comps, DashMainnet.Params, "Dash")
+		},
+	}, nil
+}
+
+// ============================================================================
+// Zcash with Custom Path
+// ============================================================================
+
+// ZcashCustomPath creates a Zcash generator with custom derivation path
+func ZcashCustomPath(path string) (*CustomPathGenerator, error) {
+	components, err := hdwallet.ParseDerivationPath(path)
+	if err != nil {
+		return nil, fmt.Errorf("invalid path: %w", err)
+	}
+
+	return &CustomPathGenerator{
+		network:    "zec",
+		coin:       "Zcash",
+		coinType:   133,
+		path:       path,
+		components: components,
+		genFunc:    deriveZcashCustom,
+	}, nil
+}
+
+func deriveZcashCustom(seed []byte, components []hdwallet.PathComponent) (*hdwallet.WalletInfo, error) {
+	masterKey, err := hdkeychain.NewMaster(seed, &chaincfg.MainNetParams)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create master key: %w", err)
+	}
+
+	key := masterKey
+	for _, comp := range components {
+		if comp.Hardened {
+			key, err = key.Derive(hdkeychain.HardenedKeyStart + comp.Index)
+		} else {
+			key, err = key.Derive(comp.Index)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to derive key: %w", err)
+		}
+	}
+
+	privKey, err := key.ECPrivKey()
+	if err != nil {
+		return nil, err
+	}
+
+	pubKey, err := key.ECPubKey()
+	if err != nil {
+		return nil, err
+	}
+
+	pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
+	address := zcashBase58CheckEncode([]byte{0x1C, 0xB8}, pubKeyHash)
+
+	return &hdwallet.WalletInfo{
+		Coin:       "Zcash",
+		Network:    "zec",
+		Address:    address,
+		PrivateKey: hex.EncodeToString(privKey.Serialize()),
+		PublicKey:  hex.EncodeToString(pubKey.SerializeCompressed()),
+		Path:       hdwallet.PathToString(components),
+		Version:    "transparent",
+	}, nil
+}
+
+// ============================================================================
+// Ripple with Custom Path
+// ============================================================================
+
+// RippleCustomPath creates a Ripple generator with custom derivation path
+func RippleCustomPath(path string) (*CustomPathGenerator, error) {
+	components, err := hdwallet.ParseDerivationPath(path)
+	if err != nil {
+		return nil, fmt.Errorf("invalid path: %w", err)
+	}
+
+	return &CustomPathGenerator{
+		network:    "xrp",
+		coin:       "Ripple",
+		coinType:   144,
+		path:       path,
+		components: components,
+		genFunc:    deriveRippleCustom,
+	}, nil
+}
+
+func deriveRippleCustom(seed []byte, components []hdwallet.PathComponent) (*hdwallet.WalletInfo, error) {
+	masterKey, err := hdkeychain.NewMaster(seed, &chaincfg.MainNetParams)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create master key: %w", err)
+	}
+
+	key := masterKey
+	for _, comp := range components {
+		if comp.Hardened {
+			key, err = key.Derive(hdkeychain.HardenedKeyStart + comp.Index)
+		} else {
+			key, err = key.Derive(comp.Index)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to derive key: %w", err)
+		}
+	}
+
+	privKey, err := key.ECPrivKey()
+	if err != nil {
+		return nil, err
+	}
+
+	pubKey, err := key.ECPubKey()
+	if err != nil {
+		return nil, err
+	}
+
+	pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
+	address := rippleBase58CheckEncode(0x00, pubKeyHash)
+
+	return &hdwallet.WalletInfo{
+		Coin:       "Ripple",
+		Network:    "xrp",
+		Address:    address,
+		PrivateKey: hex.EncodeToString(privKey.Serialize()),
+		PublicKey:  hex.EncodeToString(pubKey.SerializeCompressed()),
+		Path:       hdwallet.PathToString(components),
+	}, nil
+}
+
+// ============================================================================
+// Stellar with Custom Path
+// ============================================================================
+
+// StellarCustomPath creates a Stellar generator with custom derivation path
+// Note: All Stellar path components must be hardened (Ed25519 requirement)
+func StellarCustomPath(path string) (*CustomPathGenerator, error) {
+	components, err := hdwallet.ParseDerivationPath(path)
+	if err != nil {
+		return nil, fmt.Errorf("invalid path: %w", err)
+	}
+
+	for i, comp := range components {
+		if !comp.Hardened {
+			return nil, fmt.Errorf("Stellar path component %d must be hardened (Ed25519 requirement)", i)
+		}
+	}
+
+	return &CustomPathGenerator{
+		network:    "xlm",
+		coin:       "Stellar",
+		coinType:   148,
+		path:       path,
+		components: components,
+		genFunc:    deriveStellarCustom,
+	}, nil
+}
+
+func deriveStellarCustom(seed []byte, components []hdwallet.PathComponent) (*hdwallet.WalletInfo, error) {
+	indexes := make([]uint32, len(components))
+	for i, c := range components {
+		indexes[i] = c.Index
+	}
+
+	privateKey, err := deriveSLIP0010Ed25519(seed, indexes)
+	if err != nil {
+		return nil, err
+	}
+
+	edPrivKey := ed25519.NewKeyFromSeed(privateKey)
+	edPubKey := edPrivKey.Public().(ed25519.PublicKey)
+
+	address, err := stellarEncodeAddress(edPubKey)
+	if err != nil {
+		return nil, err
+	}
+
+	secret, err := stellarEncodeSecret(privateKey)
+	if err != nil {
+		return nil, err
+	}
+
+	return &hdwallet.WalletInfo{
+		Coin:       "Stellar",
+		Network:    "xlm",
+		Address:    address,
+		PrivateKey: secret,
+		PublicKey:  hex.EncodeToString(edPubKey),
+		Path:       hdwallet.PathToString(components),
+	}, nil
+}
+
+// ============================================================================
+// Polkadot with Custom Path
+// ============================================================================
+
+// PolkadotCustomPath creates a Polkadot generator with custom derivation path
+// Note: All Polkadot path components must be hardened (Ed25519 requirement)
+func PolkadotCustomPath(path string) (*CustomPathGenerator, error) {
+	components, err := hdwallet.ParseDerivationPath(path)
+	if err != nil {
+		return nil, fmt.Errorf("invalid path: %w", err)
+	}
+
+	for i, comp := range components {
+		if !comp.Hardened {
+			return nil, fmt.Errorf("Polkadot path component %d must be hardened (Ed25519 requirement)", i)
+		}
+	}
+
+	return &CustomPathGenerator{
+		network:    "dot",
+		coin:       "Polkadot",
+		coinType:   354,
+		path:       path,
+		components: components,
+		genFunc:    derivePolkadotCustom,
+	}, nil
+}
+
+func derivePolkadotCustom(seed []byte, components []hdwallet.PathComponent) (*hdwallet.WalletInfo, error) {
+	indexes := make([]uint32, len(components))
+	for i, c := range components {
+		indexes[i] = c.Index
+	}
+
+	privateKey, err := deriveSLIP0010Ed25519(seed, indexes)
+	if err != nil {
+		return nil, err
+	}
+
+	edPrivKey := ed25519.NewKeyFromSeed(privateKey)
+	edPubKey := edPrivKey.Public().(ed25519.PublicKey)
+
+	address, err := encoding.SS58Encode(edPubKey, PolkadotSS58Prefix)
+	if err != nil {
+		return nil, err
+	}
+
+	return &hdwallet.WalletInfo{
+		Coin:       "Polkadot",
+		Network:    "dot",
+		Address:    address,
+		PrivateKey: hex.EncodeToString(privateKey),
+		PublicKey:  hex.EncodeToString(edPubKey),
+		Path:       hdwallet.PathToString(components),
+	}, nil
+}
+
+// ============================================================================
+// SUI with Custom Path
+// ============================================================================
+
+// SUICustomPath creates a SUI generator with custom derivation path
+// Note: All SUI path components must be hardened (Ed25519 requirement)
+func SUICustomPath(path string) (*CustomPathGenerator, error) {
+	components, err := hdwallet.ParseDerivationPath(path)
+	if err != nil {
+		return nil, fmt.Errorf("invalid path: %w", err)
+	}
+
+	for i, comp := range components {
+		if !comp.Hardened {
+			return nil, fmt.Errorf("SUI path component %d must be hardened (Ed25519 requirement)", i)
+		}
+	}
+
+	return &CustomPathGenerator{
+		network:    "sui",
+		coin:       "Sui",
+		coinType:   784,
+		path:       path,
+		components: components,
+		genFunc:    deriveSUICustom,
+	}, nil
+}
+
+func deriveSUICustom(seed []byte, components []hdwallet.PathComponent) (*hdwallet.WalletInfo, error) {
+	indexes := make([]uint32, len(components))
+	for i, c := range components {
+		indexes[i] = c.Index
+	}
+
+	privateKey, err := deriveSLIP0010Ed25519(seed, indexes)
+	if err != nil {
+		return nil, err
+	}
+
+	edPrivKey := ed25519.NewKeyFromSeed(privateKey)
+	edPubKey := edPrivKey.Public().(ed25519.PublicKey)
+
+	// SUI address: 0x + hex(blake2b-256(0x00 || pubkey))
+	flaggedKey := make([]byte, 1+len(edPubKey))
+	flaggedKey[0] = 0x00
+	copy(flaggedKey[1:], edPubKey)
+
+	hash := blake2b.Sum256(flaggedKey)
+	address := "0x" + hex.EncodeToString(hash[:])
+
+	return &hdwallet.WalletInfo{
+		Coin:       "Sui",
+		Network:    "sui",
+		Address:    address,
+		PrivateKey: hex.EncodeToString(privateKey),
+		PublicKey:  hex.EncodeToString(edPubKey),
+		Path:       hdwallet.PathToString(components),
+	}, nil
+}
+
+// ============================================================================
+// Bitcoin Cash with Custom Path
+// ============================================================================
+
+// BitcoinCashCustomPath creates a Bitcoin Cash generator with custom derivation path
+func BitcoinCashCustomPath(path string) (*CustomPathGenerator, error) {
+	components, err := hdwallet.ParseDerivationPath(path)
+	if err != nil {
+		return nil, fmt.Errorf("invalid path: %w", err)
+	}
+
+	return &CustomPathGenerator{
+		network:    "bch",
+		coin:       "Bitcoin Cash",
+		coinType:   145,
+		path:       path,
+		components: components,
+		genFunc:    deriveBitcoinCashCustom,
+	}, nil
+}
+
+func deriveBitcoinCashCustom(seed []byte, components []hdwallet.PathComponent) (*hdwallet.WalletInfo, error) {
+	masterKey, err := hdkeychain.NewMaster(seed, BitcoinCashParams)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create master key: %w", err)
+	}
+
+	key := masterKey
+	for _, comp := range components {
+		if comp.Hardened {
+			key, err = key.Derive(hdkeychain.HardenedKeyStart + comp.Index)
+		} else {
+			key, err = key.Derive(comp.Index)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to derive key: %w", err)
+		}
+	}
+
+	privKey, err := key.ECPrivKey()
+	if err != nil {
+		return nil, err
+	}
+
+	pubKey, err := key.ECPubKey()
+	if err != nil {
+		return nil, err
+	}
+
+	pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
+	cashAddr, err := encoding.EncodeCashAddr("bitcoincash", encoding.CashAddrTypeP2PKH, pubKeyHash)
+	if err != nil {
+		return nil, err
+	}
+
+	return &hdwallet.WalletInfo{
+		Coin:       "Bitcoin Cash",
+		Network:    "bch",
+		Address:    cashAddr,
+		PrivateKey: hex.EncodeToString(privKey.Serialize()),
+		PublicKey:  hex.EncodeToString(pubKey.SerializeCompressed()),
 		Path:       hdwallet.PathToString(components),
 	}, nil
 }

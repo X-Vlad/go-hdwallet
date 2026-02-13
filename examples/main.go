@@ -59,15 +59,32 @@ func main() {
 		key  string
 		gen  hdwallet.Generator
 	}{
-		{"🔶 BITCOIN (Native SegWit)", "btc", networks.Bitcoin()},
+		// Bitcoin variants
+		{"🔶 BITCOIN (Native SegWit)", "btc_segwit", networks.Bitcoin()},
 		{"🔶 BITCOIN (Legacy)", "btc_legacy", networks.BitcoinLegacy()},
-		{"🔷 LITECOIN (SegWit)", "ltc", networks.Litecoin()},
+		{"🔶 BITCOIN (SegWit-compat)", "btc_segwit_compat", networks.BitcoinSegWitCompat()},
+		{"🔶 BITCOIN (Taproot)", "btc_taproot", networks.BitcoinTaproot()},
+		// Litecoin variants
+		{"🔷 LITECOIN (SegWit)", "ltc_segwit", networks.Litecoin()},
+		{"🔷 LITECOIN (Legacy)", "ltc_legacy", networks.LitecoinLegacy()},
+		{"🔷 LITECOIN (SegWit-compat)", "ltc_segwit_compat", networks.LitecoinSegWitCompat()},
+		// Other Bitcoin-like
 		{"🐕 DOGECOIN", "doge", networks.Dogecoin()},
 		{"💰 BITCOIN CASH", "bch", networks.BitcoinCash()},
-		{"⚡ ETHEREUM", "eth", networks.Ethereum()},
+		{"⚡ DASH", "dash", networks.Dash()},
+		{"🛡️  ZCASH", "zec", networks.Zcash()},
+		// Smart contract chains
+		{"💎 ETHEREUM", "eth", networks.Ethereum()},
 		{"🔺 TRON", "tron", networks.Tron()},
+		// Ed25519 chains
 		{"☀️  SOLANA (Phantom/Solflare)", "solana_phantom", networks.Solana()},
 		{"☀️  SOLANA (Trust Wallet)", "solana_trust", networks.SolanaTrustWallet()},
+		{"⭐ STELLAR", "xlm", networks.Stellar()},
+		{"🟣 POLKADOT", "dot", networks.Polkadot()},
+		{"🔵 SUI", "sui", networks.SUI()},
+		// Other
+		{"🌊 RIPPLE", "xrp", networks.Ripple()},
+		{"🔒 MONERO", "xmr", networks.Monero()},
 	}
 
 	if !*jsonFlag {
