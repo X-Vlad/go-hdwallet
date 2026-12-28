@@ -3,7 +3,9 @@
 package hdwallet
 
 import (
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/X-Vlad/go-bip39"
 )
@@ -44,9 +46,24 @@ type Generator interface {
 	CoinType() uint32
 }
 
+// MnemonicGenerator is implemented by generators that need the mnemonic itself
+// and not the BIP39 seed. HDWallet.Generate uses it when it is available.
+type MnemonicGenerator interface {
+	Generator
+	GenerateFromMnemonic(mnemonic, password string, index uint32) (*WalletInfo, error)
+}
+
+var (
+	// ErrInvalidMnemonic is returned for a wrong word count, an unknown word or a bad checksum
+	ErrInvalidMnemonic = errors.New("invalid mnemonic phrase")
+	// ErrMnemonicWhitespace is returned when words are not separated by exactly one space
+	ErrMnemonicWhitespace = errors.New("mnemonic phrase has extra whitespace: separate words with single spaces, with none at the start or end")
+)
+
 // HDWallet is the main wallet manager
 type HDWallet struct {
 	mnemonic string
+	password string
 	seed     []byte
 }
 
@@ -55,18 +72,44 @@ func NewFromMnemonic(mnemonic string) (*HDWallet, error) {
 	return NewFromMnemonicWithPassword(mnemonic, "")
 }
 
-// NewFromMnemonicWithPassword creates a new HDWallet with a passphrase
+// NewFromMnemonicWithPassword creates a new HDWallet with a passphrase.
+// The passphrase is used as is, without the NFKD normalization BIP39 asks for, so a
+// non-ASCII one (e.g. with Cyrillic "й") may open a different wallet than other apps.
 func NewFromMnemonicWithPassword(mnemonic, password string) (*HDWallet, error) {
-	if !bip39.IsMnemonicValid(mnemonic) {
-		return nil, fmt.Errorf("invalid mnemonic phrase")
+	if err := validateMnemonic(mnemonic); err != nil {
+		return nil, err
 	}
 
 	seed := bip39.NewSeed(mnemonic, password)
 
 	return &HDWallet{
 		mnemonic: mnemonic,
+		password: password,
 		seed:     seed,
 	}, nil
+}
+
+// validateMnemonic never puts the words themselves in the error, it may end up in logs
+func validateMnemonic(mnemonic string) error {
+	words := strings.Fields(mnemonic)
+	switch len(words) {
+	case 12, 15, 18, 21, 24:
+	default:
+		return fmt.Errorf("%w: got %d words, must be 12, 15, 18, 21, or 24", ErrInvalidMnemonic, len(words))
+	}
+	for i, word := range words {
+		if _, ok := bip39.GetWordIndex(word); !ok {
+			return fmt.Errorf("%w: word %d is not in the word list", ErrInvalidMnemonic, i+1)
+		}
+	}
+	// the seed is hashed from the raw string, so extra whitespace would open another wallet
+	if mnemonic != strings.Join(words, " ") {
+		return ErrMnemonicWhitespace
+	}
+	if !bip39.IsMnemonicValid(mnemonic) {
+		return fmt.Errorf("%w: checksum does not match, check the words and their order", ErrInvalidMnemonic)
+	}
+	return nil
 }
 
 // NewRandom generates a new random HDWallet with the specified word count
@@ -113,6 +156,12 @@ func (w *HDWallet) Seed() []byte {
 
 // Generate creates a wallet using the provided generator
 func (w *HDWallet) Generate(gen Generator, index uint32) (*WalletInfo, error) {
+	if index > MaxIndex {
+		return nil, fmt.Errorf("index %d is out of range (max %d)", index, MaxIndex)
+	}
+	if mg, ok := gen.(MnemonicGenerator); ok {
+		return mg.GenerateFromMnemonic(w.mnemonic, w.password, index)
+	}
 	return gen.Generate(w.seed, index)
 }
 
@@ -120,7 +169,7 @@ func (w *HDWallet) Generate(gen Generator, index uint32) (*WalletInfo, error) {
 func (w *HDWallet) GenerateMultiple(gen Generator, count uint32) ([]*WalletInfo, error) {
 	wallets := make([]*WalletInfo, count)
 	for i := uint32(0); i < count; i++ {
-		wallet, err := gen.Generate(w.seed, i)
+		wallet, err := w.Generate(gen, i)
 		if err != nil {
 			return nil, fmt.Errorf("failed to generate wallet at index %d: %w", i, err)
 		}

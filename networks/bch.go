@@ -4,9 +4,10 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/btcsuite/btcd/btcutil"
-	"github.com/btcsuite/btcd/btcutil/hdkeychain"
-	"github.com/btcsuite/btcd/chaincfg"
+	btcaddr "github.com/btcsuite/btcd/address/v2"
+	"github.com/btcsuite/btcd/btcutil/v2"
+	"github.com/btcsuite/btcd/btcutil/v2/hdkeychain"
+	"github.com/btcsuite/btcd/chaincfg/v2"
 	"github.com/X-Vlad/go-hdwallet"
 	"github.com/X-Vlad/go-hdwallet/encoding"
 )
@@ -72,7 +73,7 @@ func (g *BitcoinCashGenerator) Generate(seed []byte, index uint32) (*hdwallet.Wa
 	}
 
 	// Generate public key hash
-	pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
+	pubKeyHash := btcaddr.Hash160(pubKey.SerializeCompressed())
 
 	// Generate CashAddr format address
 	cashAddr, err := encoding.EncodeCashAddr(g.prefix, encoding.CashAddrTypeP2PKH, pubKeyHash)
@@ -81,7 +82,7 @@ func (g *BitcoinCashGenerator) Generate(seed []byte, index uint32) (*hdwallet.Wa
 	}
 
 	// Also generate legacy address for reference
-	legacyAddr, err := btcutil.NewAddressPubKeyHash(pubKeyHash, BitcoinCashParams)
+	legacyAddr, err := btcaddr.NewAddressPubKeyHash(pubKeyHash, BitcoinCashParams)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create legacy address: %w", err)
 	}

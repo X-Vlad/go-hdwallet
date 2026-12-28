@@ -6,10 +6,10 @@ import (
 	"fmt"
 
 	"github.com/btcsuite/btcd/btcec/v2/schnorr"
-	"github.com/btcsuite/btcd/btcutil"
-	"github.com/btcsuite/btcd/btcutil/hdkeychain"
-	"github.com/btcsuite/btcd/chaincfg"
-	"github.com/btcsuite/btcd/txscript"
+	btcaddr "github.com/btcsuite/btcd/address/v2"
+	"github.com/btcsuite/btcd/btcutil/v2/hdkeychain"
+	"github.com/btcsuite/btcd/chaincfg/v2"
+	"github.com/btcsuite/btcd/txscript/v2"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/X-Vlad/go-hdwallet"
 	"github.com/X-Vlad/go-hdwallet/encoding"
@@ -40,9 +40,43 @@ func (g *CustomPathGenerator) CoinType() uint32 {
 	return g.coinType
 }
 
-// Generate creates a wallet using the custom path
+// Generate creates a wallet at the custom path moved forward by index.
+// Index 0 is the path exactly as given.
 func (g *CustomPathGenerator) Generate(seed []byte, index uint32) (*hdwallet.WalletInfo, error) {
-	return g.genFunc(seed, g.components)
+	components, err := offsetPath(g.components, index)
+	if err != nil {
+		return nil, err
+	}
+	return g.genFunc(seed, components)
+}
+
+// offsetPath adds index to the last non-hardened component (m/44'/60'/0'/0/i).
+// If all are hardened it moves the account, the third one (m/44'/501'/i'/0'),
+// or the last one in shorter paths. This matches the standard generators.
+func offsetPath(components []hdwallet.PathComponent, index uint32) ([]hdwallet.PathComponent, error) {
+	if index == 0 {
+		return components, nil
+	}
+	if len(components) == 0 {
+		return nil, fmt.Errorf("cannot apply index %d to an empty path", index)
+	}
+
+	pos := len(components) - 1
+	if pos > 2 {
+		pos = 2
+	}
+	for i, comp := range components {
+		if !comp.Hardened {
+			pos = i
+		}
+	}
+
+	moved := append([]hdwallet.PathComponent(nil), components...)
+	if index > hdwallet.MaxIndex-moved[pos].Index {
+		return nil, fmt.Errorf("index %d is out of range for path %s", index, hdwallet.PathToString(components))
+	}
+	moved[pos].Index += index
+	return moved, nil
 }
 
 // ============================================================================
@@ -158,6 +192,13 @@ func deriveBitcoinCustom(seed []byte, components []hdwallet.PathComponent, param
 		return nil, err
 	}
 	
+	// Wrapped SegWit and Taproot outputs are not safe on chains without SegWit
+	if len(components) > 0 && params.Bech32HRPSegwit == "" {
+		if p := components[0].Index; p == 49 || p == 86 {
+			return nil, fmt.Errorf("purpose %d' is not supported for %s: the chain has no SegWit", p, coinName)
+		}
+	}
+
 	// Determine address type based on path purpose
 	var address string
 	var version string
@@ -166,28 +207,28 @@ func deriveBitcoinCustom(seed []byte, components []hdwallet.PathComponent, param
 		switch components[0].Index {
 		case 84: // Native SegWit
 			if params.Bech32HRPSegwit != "" {
-				witnessProg := btcutil.Hash160(pubKey.SerializeCompressed())
-				addr, err := btcutil.NewAddressWitnessPubKeyHash(witnessProg, params)
+				witnessProg := btcaddr.Hash160(pubKey.SerializeCompressed())
+				addr, err := btcaddr.NewAddressWitnessPubKeyHash(witnessProg, params)
 				if err == nil {
 					address = addr.EncodeAddress()
 					version = "segwit-native"
 				}
 			}
 		case 49: // SegWit wrapped
-			witnessProg := btcutil.Hash160(pubKey.SerializeCompressed())
+			witnessProg := btcaddr.Hash160(pubKey.SerializeCompressed())
 			witnessScript := make([]byte, 22)
 			witnessScript[0] = 0x00
 			witnessScript[1] = 0x14
 			copy(witnessScript[2:], witnessProg)
-			scriptHash := btcutil.Hash160(witnessScript)
-			addr, err := btcutil.NewAddressScriptHashFromHash(scriptHash, params)
+			scriptHash := btcaddr.Hash160(witnessScript)
+			addr, err := btcaddr.NewAddressScriptHashFromHash(scriptHash, params)
 			if err == nil {
 				address = addr.EncodeAddress()
 				version = "segwit-wrapped"
 			}
 		case 86: // Taproot
 			taprootKey := txscript.ComputeTaprootKeyNoScript(pubKey)
-			addr, err := btcutil.NewAddressTaproot(schnorr.SerializePubKey(taprootKey), params)
+			addr, err := btcaddr.NewAddressTaproot(schnorr.SerializePubKey(taprootKey), params)
 			if err == nil {
 				address = addr.EncodeAddress()
 				version = "taproot"
@@ -197,8 +238,8 @@ func deriveBitcoinCustom(seed []byte, components []hdwallet.PathComponent, param
 
 	// Fallback to legacy address
 	if address == "" {
-		pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
-		addr, err := btcutil.NewAddressPubKeyHash(pubKeyHash, params)
+		pubKeyHash := btcaddr.Hash160(pubKey.SerializeCompressed())
+		addr, err := btcaddr.NewAddressPubKeyHash(pubKeyHash, params)
 		if err != nil {
 			return nil, err
 		}
@@ -477,7 +518,7 @@ func deriveZcashCustom(seed []byte, components []hdwallet.PathComponent) (*hdwal
 		return nil, err
 	}
 
-	pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
+	pubKeyHash := btcaddr.Hash160(pubKey.SerializeCompressed())
 	address := zcashBase58CheckEncode([]byte{0x1C, 0xB8}, pubKeyHash)
 
 	return &hdwallet.WalletInfo{
@@ -540,7 +581,7 @@ func deriveRippleCustom(seed []byte, components []hdwallet.PathComponent) (*hdwa
 		return nil, err
 	}
 
-	pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
+	pubKeyHash := btcaddr.Hash160(pubKey.SerializeCompressed())
 	address := rippleBase58CheckEncode(0x00, pubKeyHash)
 
 	return &hdwallet.WalletInfo{
@@ -781,7 +822,7 @@ func deriveBitcoinCashCustom(seed []byte, components []hdwallet.PathComponent) (
 		return nil, err
 	}
 
-	pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
+	pubKeyHash := btcaddr.Hash160(pubKey.SerializeCompressed())
 	cashAddr, err := encoding.EncodeCashAddr("bitcoincash", encoding.CashAddrTypeP2PKH, pubKeyHash)
 	if err != nil {
 		return nil, err
@@ -794,5 +835,54 @@ func deriveBitcoinCashCustom(seed []byte, components []hdwallet.PathComponent) (
 		PrivateKey: hex.EncodeToString(privKey.Serialize()),
 		PublicKey:  hex.EncodeToString(pubKey.SerializeCompressed()),
 		Path:       hdwallet.PathToString(components),
+	}, nil
+}
+
+// ============================================================================
+// Cosmos Hub with Custom Path
+// ============================================================================
+
+// CosmosCustomPath creates a Cosmos Hub generator with custom derivation path
+func CosmosCustomPath(path string) (*CustomPathGenerator, error) {
+	components, err := hdwallet.ParseDerivationPath(path)
+	if err != nil {
+		return nil, fmt.Errorf("invalid path: %w", err)
+	}
+
+	return &CustomPathGenerator{
+		network:    "atom",
+		coin:       "Cosmos Hub",
+		coinType:   118,
+		path:       path,
+		components: components,
+		genFunc:    deriveCosmos,
+	}, nil
+}
+
+// ============================================================================
+// Aptos with Custom Path
+// ============================================================================
+
+// AptosCustomPath creates an Aptos generator with custom derivation path
+// Note: All Aptos path components must be hardened (Ed25519 requirement)
+func AptosCustomPath(path string) (*CustomPathGenerator, error) {
+	components, err := hdwallet.ParseDerivationPath(path)
+	if err != nil {
+		return nil, fmt.Errorf("invalid path: %w", err)
+	}
+
+	for i, comp := range components {
+		if !comp.Hardened {
+			return nil, fmt.Errorf("Aptos path component %d must be hardened (Ed25519 requirement)", i)
+		}
+	}
+
+	return &CustomPathGenerator{
+		network:    "apt",
+		coin:       "Aptos",
+		coinType:   637,
+		path:       path,
+		components: components,
+		genFunc:    deriveAptos,
 	}, nil
 }

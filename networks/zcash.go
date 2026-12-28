@@ -5,9 +5,9 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/btcsuite/btcd/btcutil"
-	"github.com/btcsuite/btcd/btcutil/hdkeychain"
-	"github.com/btcsuite/btcd/chaincfg"
+	btcaddr "github.com/btcsuite/btcd/address/v2"
+	"github.com/btcsuite/btcd/btcutil/v2/hdkeychain"
+	"github.com/btcsuite/btcd/chaincfg/v2"
 	"github.com/X-Vlad/go-hdwallet"
 	"github.com/X-Vlad/go-hdwallet/encoding"
 )
@@ -77,7 +77,7 @@ func (g *ZcashGenerator) Generate(seed []byte, index uint32) (*hdwallet.WalletIn
 	}
 
 	// Zcash transparent address: 2-byte version prefix (0x1CB8) + RIPEMD160(SHA256(pubkey))
-	pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
+	pubKeyHash := btcaddr.Hash160(pubKey.SerializeCompressed())
 	address := zcashBase58CheckEncode([]byte{0x1C, 0xB8}, pubKeyHash)
 
 	return &hdwallet.WalletInfo{

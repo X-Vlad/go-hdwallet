@@ -16,6 +16,11 @@ func SS58Encode(publicKey []byte, network byte) (string, error) {
 		return "", fmt.Errorf("public key must be 32 bytes, got %d", len(publicKey))
 	}
 
+	// Prefixes from 64 up use a two-byte form that is not implemented here
+	if network > 63 {
+		return "", fmt.Errorf("unsupported SS58 network prefix: %d (max 63)", network)
+	}
+
 	// Payload: network byte + public key
 	payload := make([]byte, 1+len(publicKey))
 	payload[0] = network

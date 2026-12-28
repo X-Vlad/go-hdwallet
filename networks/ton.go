@@ -27,7 +27,7 @@ type TONMnemonicType string
 const (
 	// TONMnemonicNative - native TON 24-word mnemonic (Tonkeeper, Tonhub, MyTonWallet)
 	TONMnemonicNative TONMnemonicType = "native"
-	// TONMnemonicBIP39 - standard BIP39 mnemonic with SLIP-0010 derivation (Trust Wallet, Ledger)
+	// TONMnemonicBIP39 - standard BIP39 mnemonic with SLIP-0010 derivation (Trust Wallet)
 	TONMnemonicBIP39 TONMnemonicType = "bip39"
 )
 
@@ -36,7 +36,7 @@ const (
 // ============================================================================
 
 // TONBip39Generator generates TON wallets from BIP39 mnemonic using SLIP-0010
-// Compatible with: Trust Wallet, Ledger, and other BIP39-based wallets
+// Compatible with Trust Wallet. Ledger uses another path (m/44'/607'/0'/0'/0'/0') and gives another address
 type TONBip39Generator struct {
 	version TONWalletVersion
 }
@@ -167,15 +167,15 @@ func (g *TONNativeGenerator) generateFromWords(words []string) (*hdwallet.Wallet
 
 	switch g.version {
 	case TONV3R2:
-		w, err = wallet.FromSeed(nil, words, wallet.V3R2)
+		w, err = wallet.FromSeedWithOptions(nil, words, wallet.V3R2)
 	case TONV4R2:
-		w, err = wallet.FromSeed(nil, words, wallet.V4R2)
+		w, err = wallet.FromSeedWithOptions(nil, words, wallet.V4R2)
 	case TONV5R1:
 		config := wallet.ConfigV5R1Final{
 			NetworkGlobalID: -239, // Mainnet
 			Workchain:       0,
 		}
-		w, err = wallet.FromSeed(nil, words, config)
+		w, err = wallet.FromSeedWithOptions(nil, words, config)
 	default:
 		return nil, "", fmt.Errorf("unsupported wallet version: %s", g.version)
 	}
@@ -258,7 +258,7 @@ func TONWithVersion(version TONWalletVersion) *TONNativeGenerator {
 }
 
 // TONTrustWallet returns a TON generator compatible with Trust Wallet (BIP39)
-// Use this for: Trust Wallet, Ledger, and other BIP39-based wallets
+// Use this for: Trust Wallet (Ledger uses another path)
 func TONTrustWallet() *TONBip39Generator {
 	return NewTONBip39Generator(TONV4R2)
 }

@@ -5,9 +5,9 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/btcsuite/btcd/btcutil"
-	"github.com/btcsuite/btcd/btcutil/hdkeychain"
-	"github.com/btcsuite/btcd/chaincfg"
+	btcaddr "github.com/btcsuite/btcd/address/v2"
+	"github.com/btcsuite/btcd/btcutil/v2/hdkeychain"
+	"github.com/btcsuite/btcd/chaincfg/v2"
 	"github.com/X-Vlad/go-hdwallet"
 	"github.com/X-Vlad/go-hdwallet/encoding"
 )
@@ -77,7 +77,7 @@ func (g *RippleGenerator) Generate(seed []byte, index uint32) (*hdwallet.WalletI
 	}
 
 	// XRP address: RIPEMD160(SHA256(pubkey)) with XRP Base58Check encoding
-	pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
+	pubKeyHash := btcaddr.Hash160(pubKey.SerializeCompressed())
 	address := rippleBase58CheckEncode(0x00, pubKeyHash)
 
 	return &hdwallet.WalletInfo{

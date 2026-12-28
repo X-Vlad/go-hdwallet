@@ -85,8 +85,14 @@ func (g *PolkadotGenerator) Generate(seed []byte, index uint32) (*hdwallet.Walle
 	}, nil
 }
 
-// Polkadot returns a Polkadot (DOT) generator
+// Polkadot returns an ed25519 Polkadot (DOT) generator, compatible with Trust Wallet.
+// For polkadot.js and SubWallet accounts use PolkadotNative.
 func Polkadot() *PolkadotGenerator {
+	return NewPolkadotGenerator()
+}
+
+// PolkadotTrustWallet is an alias for Polkadot
+func PolkadotTrustWallet() *PolkadotGenerator {
 	return NewPolkadotGenerator()
 }
 
@@ -95,7 +101,7 @@ func DOT() *PolkadotGenerator {
 	return NewPolkadotGenerator()
 }
 
-// Kusama returns a Kusama (KSM) generator
+// Kusama returns an ed25519 Kusama (KSM) generator, compatible with Trust Wallet
 func Kusama() *PolkadotGenerator {
 	return NewKusamaGenerator()
 }

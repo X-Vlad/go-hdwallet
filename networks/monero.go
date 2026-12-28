@@ -12,7 +12,8 @@ import (
 
 // MoneroGenerator generates Monero (XMR) wallets
 // Uses SLIP-0010 Ed25519 derivation with Monero-specific key conversion
-// Path: m/44'/128'/index' (SLIP-0010 Ed25519)
+// Path: m/44'/128'/index' (SLIP-0010 Ed25519), compatible with Trezor.
+// Ledger and Cake Wallet derive Monero keys differently and give other addresses.
 type MoneroGenerator struct{}
 
 // NewMoneroGenerator creates a new Monero generator

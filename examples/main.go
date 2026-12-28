@@ -76,12 +76,15 @@ func main() {
 		// Smart contract chains
 		{"💎 ETHEREUM", "eth", networks.Ethereum()},
 		{"🔺 TRON", "tron", networks.Tron()},
+		{"⚛️  COSMOS HUB", "atom", networks.Cosmos()},
 		// Ed25519 chains
 		{"☀️  SOLANA (Phantom/Solflare)", "solana_phantom", networks.Solana()},
 		{"☀️  SOLANA (Trust Wallet)", "solana_trust", networks.SolanaTrustWallet()},
 		{"⭐ STELLAR", "xlm", networks.Stellar()},
-		{"🟣 POLKADOT", "dot", networks.Polkadot()},
+		{"🟣 POLKADOT (Trust Wallet, ed25519)", "dot", networks.Polkadot()},
+		{"🟣 POLKADOT (polkadot.js, sr25519)", "dot_native", networks.PolkadotNative()},
 		{"🔵 SUI", "sui", networks.SUI()},
+		{"🅰️  APTOS", "apt", networks.Aptos()},
 		// Other
 		{"🌊 RIPPLE", "xrp", networks.Ripple()},
 		{"🔒 MONERO", "xmr", networks.Monero()},
@@ -112,7 +115,9 @@ func main() {
 	}
 
 	// TON Trust Wallet compatible (BIP39 + SLIP-0010)
-	fmt.Println("💎 TON (Trust Wallet / BIP39)")
+	if !*jsonFlag {
+		fmt.Println("💎 TON (Trust Wallet / BIP39)")
+	}
 	tonTrust, err := wallet.Generate(networks.TONTrustWallet(), index)
 	if err != nil {
 		if !*jsonFlag {
@@ -122,7 +127,7 @@ func main() {
 		results["ton_trustwallet"] = tonTrust
 		if !*jsonFlag {
 			printWallet(tonTrust)
-			fmt.Println("   💡 Compatible with Trust Wallet, Ledger (uses same BIP39 mnemonic)")
+			fmt.Println("   💡 Compatible with Trust Wallet (uses same BIP39 mnemonic)")
 			fmt.Println()
 		}
 	}

@@ -6,6 +6,9 @@ import (
 	"strings"
 )
 
+// MaxIndex is the largest child index, hardened or not (2^31 - 1)
+const MaxIndex = 0x7fffffff
+
 // ParseDerivationPath parses a BIP44-style derivation path string
 // Examples: "m/44'/60'/0'/0/0", "m/84'/0'/0'/0/0", "m/44'/501'/0'"
 // Returns slice of path components and whether each is hardened
@@ -24,9 +27,13 @@ func ParseDerivationPath(path string) ([]PathComponent, error) {
 	parts := strings.Split(path, "/")
 	components := make([]PathComponent, 0, len(parts))
 	
-	for _, part := range parts {
+	for i, part := range parts {
 		if part == "" {
-			continue
+			// a trailing slash is harmless, a gap in the middle is a typo
+			if i == len(parts)-1 {
+				continue
+			}
+			return nil, fmt.Errorf("empty path component at position %d", i)
 		}
 		
 		hardened := false
@@ -38,6 +45,9 @@ func ParseDerivationPath(path string) ([]PathComponent, error) {
 		index, err := strconv.ParseUint(part, 10, 32)
 		if err != nil {
 			return nil, fmt.Errorf("invalid path component '%s': %w", part, err)
+		}
+		if index > MaxIndex {
+			return nil, fmt.Errorf("path component %d is out of range (max %d)", index, MaxIndex)
 		}
 		
 		components = append(components, PathComponent{

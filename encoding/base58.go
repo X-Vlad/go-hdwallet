@@ -3,6 +3,7 @@ package encoding
 
 import (
 	"crypto/sha256"
+	"fmt"
 	"math/big"
 )
 
@@ -78,7 +79,7 @@ func Base58Decode(input string) ([]byte, error) {
 	for _, c := range input {
 		val, ok := alphabetMap[c]
 		if !ok {
-			return nil, nil // Invalid character
+			return nil, fmt.Errorf("invalid base58 character: %q", c)
 		}
 		result.Mul(result, base)
 		result.Add(result, big.NewInt(val))
@@ -120,7 +121,7 @@ func Base58CheckDecode(input string) (version byte, payload []byte, err error) {
 	}
 
 	if len(decoded) < 5 {
-		return 0, nil, nil
+		return 0, nil, fmt.Errorf("decoded data too short: %d bytes", len(decoded))
 	}
 
 	// Split into version, payload, and checksum
@@ -136,7 +137,7 @@ func Base58CheckDecode(input string) (version byte, payload []byte, err error) {
 
 	for i := 0; i < 4; i++ {
 		if checksum[i] != expectedChecksum[i] {
-			return 0, nil, nil // Invalid checksum
+			return 0, nil, fmt.Errorf("invalid checksum")
 		}
 	}
 

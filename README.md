@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Go Version](https://img.shields.io/badge/Go-1.21+-00ADD8?style=flat&logo=go)
+![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat&logo=go)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Status](https://img.shields.io/badge/Status-Stable-brightgreen.svg)
 [![Go Reference](https://pkg.go.dev/badge/github.com/X-Vlad/go-hdwallet.svg)](https://pkg.go.dev/github.com/X-Vlad/go-hdwallet)
@@ -35,6 +35,7 @@ HDWallet is a Go library for generating hierarchical deterministic (HD) wallets 
 | Litecoin | 2 | Legacy (L...), SegWit (ltc1...), SegWit-compat (M...) | BIP44/49/84 |
 | Dogecoin | 3 | Legacy (D...) | BIP44 |
 | Dash | 5 | Legacy (X...) | BIP44 |
+| Cosmos Hub (ATOM) | 118 | cosmos1... (bech32) | BIP44 |
 | Zcash | 133 | Transparent (t1...) | BIP44 |
 | Ripple (XRP) | 144 | r... (Ripple Base58) | BIP44 |
 | Bitcoin Cash | 145 | CashAddr (bitcoincash:q...) | BIP44 |
@@ -42,9 +43,10 @@ HDWallet is a Go library for generating hierarchical deterministic (HD) wallets 
 | Monero (XMR) | 128 | 4... (Block Base58) | SLIP-0010 |
 | Ethereum | 60 | 0x... (works on all EVM chains) | BIP44 |
 | Tron | 195 | T... | BIP44 |
-| Polkadot (DOT) | 354 | 1... (SS58) | SLIP-0010 |
+| Polkadot (DOT) | 354 | 1... (SS58), ed25519 or sr25519 | SLIP-0010 / Substrate |
 | Solana | 501 | Base58 | SLIP-0010 |
 | TON | 607 | EQ.../UQ... (v3r2, v4r2, v5r1) | Native / SLIP-0010 |
+| Aptos (APT) | 637 | 0x... (sha3-256) | SLIP-0010 |
 | SUI | 784 | 0x... (blake2b-256) | SLIP-0010 |
 
 **EVM-compatible chains:** Polygon, BSC, Arbitrum, Optimism, Avalanche, Fantom, Base (same address as Ethereum)
@@ -108,11 +110,17 @@ func main() {
 wallet, err := hdwallet.NewFromMnemonic("your twelve word mnemonic phrase here")
 
 // From mnemonic with passphrase (BIP39)
+// Non-ASCII passphrases: apply norm.NFKD.String (golang.org/x/text/unicode/norm) first to match other wallets
 wallet, err := hdwallet.NewFromMnemonicWithPassword("mnemonic", "passphrase")
 
 // Generate new random wallet
 wallet, err := hdwallet.NewRandom(12)  // 12-word mnemonic
 wallet, err := hdwallet.NewRandom(24)  // 24-word mnemonic
+
+// Extra whitespace, a wrong word or a bad checksum is an error
+_, err = hdwallet.NewFromMnemonic(" abandon abandon ...")
+errors.Is(err, hdwallet.ErrMnemonicWhitespace) // extra spaces, tabs or line breaks
+errors.Is(err, hdwallet.ErrInvalidMnemonic)    // word count, unknown word, checksum
 
 // Access mnemonic and seed
 mnemonic := wallet.Mnemonic()
@@ -204,11 +212,11 @@ TON supports **two different mnemonic systems**:
 | Type | Words | Compatible Wallets |
 |------|-------|-------------------|
 | Native TON | 24 | Tonkeeper, Tonhub, MyTonWallet |
-| BIP39 + SLIP-0010 | 12/24 | Trust Wallet, Ledger |
+| BIP39 + SLIP-0010 | 12/24 | Trust Wallet |
 
 ```go
 // ============================================
-// Option 1: Trust Wallet / Ledger (BIP39)
+// Option 1: Trust Wallet (BIP39)
 // Uses the SAME mnemonic as BTC, ETH, SOL, etc.
 // ============================================
 tonTrust, _ := wallet.Generate(networks.TONTrustWallet(), 0)
@@ -269,20 +277,50 @@ fmt.Printf("Secret: %s\n", xlm.PrivateKey)   // S...
 
 ### Polkadot (DOT)
 
+**Important:** the same phrase gives **different addresses** in Trust Wallet and in Polkadot-native wallets!
+
+| Wallet | Keys | Function |
+|--------|------|----------|
+| polkadot.js, SubWallet, subkey | sr25519 | `networks.PolkadotNative()` |
+| Trust Wallet | ed25519, `m/44'/354'/0'/0'/0'` | `networks.Polkadot()` / `networks.PolkadotTrustWallet()` |
+
 ```go
-dot, _ := wallet.Generate(networks.Polkadot(), 0)
-fmt.Printf("Address: %s\n", dot.Address) // 1...
+// polkadot.js / SubWallet: index 0 is the phrase itself, index N is "//N"
+dot, _ := wallet.Generate(networks.PolkadotNative(), 0)
+
+// With a derivation path (hard junctions only)
+dotGen, _ := networks.PolkadotNativeCustomPath("//polkadot")
+dotCustom, _ := wallet.Generate(dotGen, 0)
+
+// Trust Wallet
+dotTrust, _ := wallet.Generate(networks.PolkadotTrustWallet(), 0)
 
 // Kusama
-ksm, _ := wallet.Generate(networks.Kusama(), 0)
-fmt.Printf("Address: %s\n", ksm.Address)
+ksm, _ := wallet.Generate(networks.KusamaNative(), 0)  // polkadot.js, SubWallet
+ksmTrust, _ := wallet.Generate(networks.Kusama(), 0)   // Trust Wallet
 ```
+
+Native keys come from the mnemonic, not from the BIP39 seed, so call them through `wallet.Generate`.
 
 ### SUI
 
 ```go
 sui, _ := wallet.Generate(networks.SUI(), 0)
 fmt.Printf("Address: %s\n", sui.Address) // 0x...
+```
+
+### Cosmos Hub (ATOM)
+
+```go
+atom, _ := wallet.Generate(networks.Cosmos(), 0)
+fmt.Printf("Address: %s\n", atom.Address) // cosmos1...
+```
+
+### Aptos (APT)
+
+```go
+apt, _ := wallet.Generate(networks.Aptos(), 0)
+fmt.Printf("Address: %s\n", apt.Address) // 0x...
 ```
 
 ### Monero (XMR)
@@ -292,6 +330,8 @@ xmr, _ := wallet.Generate(networks.Monero(), 0)
 fmt.Printf("Address: %s\n", xmr.Address)   // 4...
 fmt.Printf("View Key: %s\n", xmr.Version)  // view_key:...
 ```
+
+Matches Trezor (`m/44'/128'/index'`). Ledger, Cake Wallet and the native 25-word seed derive keys differently and give other addresses.
 
 ### Tron
 
@@ -327,7 +367,9 @@ type WalletInfo struct {
 
 ## Custom Derivation Paths
 
-You can use custom derivation paths for any supported network:
+You can use custom derivation paths for most supported networks. Index 0 is the path exactly as given,
+index N adds N to the last non-hardened component (`m/44'/60'/0'/0/N`). If every component is hardened,
+it moves the account (`m/44'/501'/N'/0'`), so `GenerateMultiple` works with custom paths too:
 
 ```go
 // Bitcoin with custom path (all address types auto-detected)
@@ -381,9 +423,17 @@ dotWallet, _ := wallet.Generate(dotGen, 0)
 // SUI (all hardened)
 suiGen, _ := networks.SUICustomPath("m/44'/784'/0'/0'/0'")
 suiWallet, _ := wallet.Generate(suiGen, 0)
+
+// Cosmos Hub
+atomGen, _ := networks.CosmosCustomPath("m/44'/118'/0'/0/0")
+atomWallet, _ := wallet.Generate(atomGen, 0)
+
+// Aptos (all hardened)
+aptGen, _ := networks.AptosCustomPath("m/44'/637'/0'/0'/0'")
+aptWallet, _ := wallet.Generate(aptGen, 0)
 ```
 
-**Note:** For Ed25519 chains (Solana, Stellar, Polkadot, SUI), all path components must be hardened (end with `'`).
+**Note:** For Ed25519 chains (Solana, Stellar, Polkadot, SUI, Aptos), all path components must be hardened (end with `'`).
 
 ## Derivation Paths
 
@@ -398,18 +448,21 @@ suiWallet, _ := wallet.Generate(suiGen, 0)
 | Litecoin | SegWit | m/84'/2'/0'/0/index |
 | Dogecoin | Legacy | m/44'/3'/0'/0/index |
 | Dash | Legacy | m/44'/5'/0'/0/index |
-| Monero | Standard | m/44'/128'/index' |
+| Monero | Trezor | m/44'/128'/index' |
+| Cosmos Hub | Standard | m/44'/118'/0'/0/index |
 | Zcash | Transparent | m/44'/133'/0'/0/index |
 | Ripple | Standard | m/44'/144'/0'/0/index |
 | Bitcoin Cash | CashAddr | m/44'/145'/0'/0/index |
 | Stellar | Standard | m/44'/148'/index' |
 | Ethereum | Standard | m/44'/60'/0'/0/index |
 | Tron | Standard | m/44'/195'/0'/0/index |
-| Polkadot | Standard | m/44'/354'/index'/0'/0' |
+| Polkadot | Trust Wallet | m/44'/354'/index'/0'/0' |
+| Polkadot | Native (polkadot.js) | empty for index 0, then //index |
 | Solana | Phantom/Solflare | m/44'/501'/index'/0' |
 | Solana | Trust Wallet | m/44'/501'/index' |
 | TON | Trust Wallet (BIP39) | m/44'/607'/index' |
 | TON | Native (Tonkeeper) | ton-native |
+| Aptos | Standard | m/44'/637'/index'/0'/0' |
 | SUI | Standard | m/44'/784'/index'/0'/0' |
 
 ## Testing
@@ -440,6 +493,7 @@ go test -v ./...
 - `github.com/ethereum/go-ethereum` — Ethereum crypto
 - `github.com/X-Vlad/go-bip32` — BIP32 implementation
 - `github.com/X-Vlad/go-bip39` — BIP39 mnemonic
+- `github.com/ChainSafe/go-schnorrkel` - sr25519 for Polkadot
 - `github.com/xssnick/tonutils-go` — TON wallet support
 - `golang.org/x/crypto` — Cryptographic primitives (blake2b, etc.)
 

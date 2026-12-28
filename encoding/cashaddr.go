@@ -164,6 +164,11 @@ func DecodeCashAddr(address string) (prefix string, addrType CashAddrType, hash 
 		data[i] = byte(idx)
 	}
 
+	// The checksum alone is 8 characters
+	if len(data) < 8 {
+		return "", 0, nil, fmt.Errorf("address too short")
+	}
+
 	// Verify checksum
 	prefixData := prefixExpand(prefix)
 	checksumInput := append(prefixData, data...)

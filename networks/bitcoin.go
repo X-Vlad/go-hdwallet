@@ -6,10 +6,11 @@ import (
 	"fmt"
 
 	"github.com/btcsuite/btcd/btcec/v2/schnorr"
-	"github.com/btcsuite/btcd/btcutil"
-	"github.com/btcsuite/btcd/btcutil/hdkeychain"
-	"github.com/btcsuite/btcd/chaincfg"
-	"github.com/btcsuite/btcd/txscript"
+	btcaddr "github.com/btcsuite/btcd/address/v2"
+	"github.com/btcsuite/btcd/btcutil/v2"
+	"github.com/btcsuite/btcd/btcutil/v2/hdkeychain"
+	"github.com/btcsuite/btcd/chaincfg/v2"
+	"github.com/btcsuite/btcd/txscript/v2"
 	"github.com/X-Vlad/go-hdwallet"
 )
 
@@ -119,7 +120,7 @@ func (g *BitcoinGenerator) Generate(seed []byte, index uint32) (*hdwallet.Wallet
 		return g.generateSegWitCompat(seed, index)
 	case hdwallet.Taproot:
 		if !g.params.SegwitSupported {
-			return nil, fmt.Errorf("Taproot not supported for %s", g.params.Name)
+			return nil, fmt.Errorf("taproot not supported for %s", g.params.Name)
 		}
 		return g.generateTaproot(seed, index)
 	default:
@@ -148,8 +149,8 @@ func (g *BitcoinGenerator) generateLegacy(seed []byte, index uint32) (*hdwallet.
 	}
 
 	// Generate P2PKH address
-	pubKeyHash := btcutil.Hash160(pubKey.SerializeCompressed())
-	address, err := btcutil.NewAddressPubKeyHash(pubKeyHash, g.params.Params)
+	pubKeyHash := btcaddr.Hash160(pubKey.SerializeCompressed())
+	address, err := btcaddr.NewAddressPubKeyHash(pubKeyHash, g.params.Params)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create address: %w", err)
 	}
@@ -192,8 +193,8 @@ func (g *BitcoinGenerator) generateSegWit(seed []byte, index uint32) (*hdwallet.
 	}
 
 	// Generate P2WPKH address
-	witnessProg := btcutil.Hash160(pubKey.SerializeCompressed())
-	address, err := btcutil.NewAddressWitnessPubKeyHash(witnessProg, g.params.Params)
+	witnessProg := btcaddr.Hash160(pubKey.SerializeCompressed())
+	address, err := btcaddr.NewAddressWitnessPubKeyHash(witnessProg, g.params.Params)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create address: %w", err)
 	}
@@ -237,7 +238,7 @@ func (g *BitcoinGenerator) generateSegWitCompat(seed []byte, index uint32) (*hdw
 
 	// Generate P2SH-P2WPKH address
 	// First create witness program
-	witnessProg := btcutil.Hash160(pubKey.SerializeCompressed())
+	witnessProg := btcaddr.Hash160(pubKey.SerializeCompressed())
 	
 	// Create witness script: OP_0 <20-byte-key-hash>
 	witnessScript := make([]byte, 22)
@@ -246,8 +247,8 @@ func (g *BitcoinGenerator) generateSegWitCompat(seed []byte, index uint32) (*hdw
 	copy(witnessScript[2:], witnessProg)
 	
 	// Hash the witness script for P2SH
-	scriptHash := btcutil.Hash160(witnessScript)
-	address, err := btcutil.NewAddressScriptHashFromHash(scriptHash, g.params.Params)
+	scriptHash := btcaddr.Hash160(witnessScript)
+	address, err := btcaddr.NewAddressScriptHashFromHash(scriptHash, g.params.Params)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create address: %w", err)
 	}
@@ -291,7 +292,7 @@ func (g *BitcoinGenerator) generateTaproot(seed []byte, index uint32) (*hdwallet
 
 	// Generate Taproot address (P2TR) using tweaked public key
 	taprootKey := txscript.ComputeTaprootKeyNoScript(pubKey)
-	address, err := btcutil.NewAddressTaproot(schnorr.SerializePubKey(taprootKey), g.params.Params)
+	address, err := btcaddr.NewAddressTaproot(schnorr.SerializePubKey(taprootKey), g.params.Params)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create taproot address: %w", err)
 	}
