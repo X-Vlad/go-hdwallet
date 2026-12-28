@@ -45,7 +45,8 @@ func (g *PolkadotNativeGenerator) Generate(seed []byte, index uint32) (*hdwallet
 }
 
 // GenerateFromMnemonic creates an sr25519 wallet. PrivateKey is the 32-byte secret seed
-// that polkadot.js and subkey accept as a raw seed.
+// that polkadot.js and subkey accept as a raw seed. The password is hashed as is: unlike BIP39,
+// Substrate does not normalize it, so normalizing here would open a different wallet than polkadot.js.
 func (g *PolkadotNativeGenerator) GenerateFromMnemonic(mnemonic, password string, index uint32) (*hdwallet.WalletInfo, error) {
 	path := g.path
 	if index > 0 {

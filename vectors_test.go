@@ -6,9 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/X-Vlad/go-bip39"
+	"github.com/X-Vlad/go-bip39/wordlists"
 	"github.com/X-Vlad/go-hdwallet"
 	"github.com/X-Vlad/go-hdwallet/encoding"
 	"github.com/X-Vlad/go-hdwallet/networks"
+	"golang.org/x/text/unicode/norm"
 )
 
 type customFunc func(string) (*networks.CustomPathGenerator, error)
@@ -395,5 +398,63 @@ func TestDecodersReportErrors(t *testing.T) {
 	}
 	if _, _, _, err := encoding.DecodeCashAddr("bitcoincash:qq"); err == nil {
 		t.Error("DecodeCashAddr: expected error for short address")
+	}
+}
+
+// Expected seed is from Python: hashlib.pbkdf2_hmac over the NFKD passphrase
+func TestPassphraseIsNormalized(t *testing.T) {
+	const want = "b303cfefcdd10167a1935bd7313f9281edd3cb128e37c66bbbdc4812f8fca4af4f8613c850b40a0a03d6b16c2fdfdd2fe68bf94447a3bd6865de0b589dc70402"
+	for _, password := range []string{
+		"Пароль: \u0439од и \u0451лка, caf\u00e9 \u212b",
+		"Пароль: \u0438\u0306од и \u0435\u0308лка, cafe\u0301 A\u030a",
+	} {
+		w, err := hdwallet.NewFromMnemonicWithPassword(testMnemonic, password)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := hex.EncodeToString(w.Seed()); got != want {
+			t.Errorf("%+q: seed %s, want %s", password, got, want)
+		}
+	}
+}
+
+// BIP39 vectors for Japanese (github.com/bip32JP), the passphrase is not in NFKD
+func TestJapaneseVectors(t *testing.T) {
+	english := bip39.GetWordList()
+	bip39.SetWordList(wordlists.Japanese)
+	defer bip39.SetWordList(english)
+
+	for _, tc := range []struct{ mnemonic, seed string }{
+		{"あいこくしん あいこくしん あいこくしん あいこくしん あいこくしん あいこくしん あいこくしん あいこくしん あいこくしん あいこくしん あいこくしん あおぞら", "a262d6fb6122ecf45be09c50492b31f92e9beb7d9a845987a02cefda57a15f9c467a17872029a9e92299b5cbdf306e3a0ee620245cbd508959b6cb7ca637bd55"},
+		{"うちゅう ふそく ひしょ がちょう うけもつ めいそう みかん そざい いばる うけとる さんま さこつ おうさま ぱんつ しひょう めした たはつ いちぶ つうじょう てさぎょう きつね みすえる いりぐち かめれおん", "346b7321d8c04f6f37b49fdf062a2fddc8e1bf8f1d33171b65074531ec546d1d3469974beccb1a09263440fc92e1042580a557fdce314e27ee4eabb25fa5e5fe"},
+	} {
+		// the vectors use the ideographic space, the wallet asks for a plain one
+		w, err := hdwallet.NewFromMnemonicWithPassword(norm.NFKD.String(tc.mnemonic), "㍍ガバヴァぱばぐゞちぢ十人十色")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := hex.EncodeToString(w.Seed()); got != tc.seed {
+			t.Errorf("seed %s, want %s", got, tc.seed)
+		}
+	}
+}
+
+// Substrate hashes the passphrase as typed. Expected keys are from Python: hashlib.pbkdf2_hmac over the entropy
+func TestPolkadotNativePassphraseIsRaw(t *testing.T) {
+	for password, want := range map[string]string{
+		"\u0439":       "2af48dced655f993d7a36c8669f0e55ef0b6a4f417063452550a1c5bda5d2030",
+		"\u0438\u0306": "fc24c5bbab4f916aac6f89fddf2fa812b97e2442e7e30cdb62a1d4f27f5325f0",
+	} {
+		w, err := hdwallet.NewFromMnemonicWithPassword(testMnemonic, password)
+		if err != nil {
+			t.Fatal(err)
+		}
+		info, err := w.Generate(networks.PolkadotNative(), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.PrivateKey != want {
+			t.Errorf("%+q: secret seed %s, want %s", password, info.PrivateKey, want)
+		}
 	}
 }

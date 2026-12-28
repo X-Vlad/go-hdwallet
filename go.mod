@@ -15,6 +15,7 @@ require (
 	github.com/ethereum/go-ethereum v1.17.12
 	github.com/xssnick/tonutils-go v1.21.0
 	golang.org/x/crypto v0.62.0
+	golang.org/x/text v0.45.0
 )
 
 require (

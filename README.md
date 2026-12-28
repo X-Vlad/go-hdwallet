@@ -110,7 +110,8 @@ func main() {
 wallet, err := hdwallet.NewFromMnemonic("your twelve word mnemonic phrase here")
 
 // From mnemonic with passphrase (BIP39)
-// Non-ASCII passphrases: apply norm.NFKD.String (golang.org/x/text/unicode/norm) first to match other wallets
+// Normalized to NFKD as the standard requires, so "й" and "é" work the same as in other wallets
+// (v1.2.0 and older did not do it and give other addresses for such passphrases)
 wallet, err := hdwallet.NewFromMnemonicWithPassword("mnemonic", "passphrase")
 
 // Generate new random wallet

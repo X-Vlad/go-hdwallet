@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/X-Vlad/go-bip39"
+	"golang.org/x/text/unicode/norm"
 )
 
 // AddressType defines the type of address to generate
@@ -48,6 +49,7 @@ type Generator interface {
 
 // MnemonicGenerator is implemented by generators that need the mnemonic itself
 // and not the BIP39 seed. HDWallet.Generate uses it when it is available.
+// The password comes as typed, not normalized.
 type MnemonicGenerator interface {
 	Generator
 	GenerateFromMnemonic(mnemonic, password string, index uint32) (*WalletInfo, error)
@@ -73,14 +75,15 @@ func NewFromMnemonic(mnemonic string) (*HDWallet, error) {
 }
 
 // NewFromMnemonicWithPassword creates a new HDWallet with a passphrase.
-// The passphrase is used as is, without the NFKD normalization BIP39 asks for, so a
-// non-ASCII one (e.g. with Cyrillic "й") may open a different wallet than other apps.
+// It is normalized to NFKD as BIP39 requires, so "й" typed as one or two code points opens the same wallet.
+// Any passphrase is valid and opens its own wallet, a typo is not an error.
 func NewFromMnemonicWithPassword(mnemonic, password string) (*HDWallet, error) {
 	if err := validateMnemonic(mnemonic); err != nil {
 		return nil, err
 	}
 
-	seed := bip39.NewSeed(mnemonic, password)
+	// go-bip39 hashes the strings as is
+	seed := bip39.NewSeed(norm.NFKD.String(mnemonic), norm.NFKD.String(password))
 
 	return &HDWallet{
 		mnemonic: mnemonic,
