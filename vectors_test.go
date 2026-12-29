@@ -439,11 +439,11 @@ func TestJapaneseVectors(t *testing.T) {
 	}
 }
 
-// Substrate hashes the passphrase as typed. Expected keys are from Python: hashlib.pbkdf2_hmac over the entropy
-func TestPolkadotNativePassphraseIsRaw(t *testing.T) {
+// polkadot.js normalizes the passphrase to NFC. The expected key is from Python: hashlib.pbkdf2_hmac over the entropy
+func TestPolkadotNativePassphraseIsNFC(t *testing.T) {
 	for password, want := range map[string]string{
 		"\u0439":       "2af48dced655f993d7a36c8669f0e55ef0b6a4f417063452550a1c5bda5d2030",
-		"\u0438\u0306": "fc24c5bbab4f916aac6f89fddf2fa812b97e2442e7e30cdb62a1d4f27f5325f0",
+		"\u0438\u0306": "2af48dced655f993d7a36c8669f0e55ef0b6a4f417063452550a1c5bda5d2030",
 	} {
 		w, err := hdwallet.NewFromMnemonicWithPassword(testMnemonic, password)
 		if err != nil {
